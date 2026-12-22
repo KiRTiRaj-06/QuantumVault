@@ -1,6 +1,6 @@
 {
   "name": "quantumvault",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Post-quantum digital evidence management and benchmarking framework",
   "scripts": {
     "test": "node --test tests/*.test.mjs",

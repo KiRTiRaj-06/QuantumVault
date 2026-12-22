@@ -15,6 +15,15 @@ test('API enforces case isolation, audit restrictions and role-specific submissi
   for(const op of ['benchmark','study','pilot','security'])expect((await post(op)).status()).toBe(403);
   expect((await upload('intake','IR-017')).status()).toBe(404);
   expect((await upload('reports','IR-042')).status()).toBe(403);
+  await switchTo('officer.lee');
+  expect((await upload('intake','IR-017')).status()).toBe(404);
+  expect((await upload('reports','IR-042')).status()).toBe(403);
+  const submitted=await upload('intake','IR-042');
+  expect(submitted.status()).toBe(200);
+  const item=await submitted.json();
+  expect((await state()).items.find(i=>i.id===item.id)).toMatchObject({submittedBy:actor,preview:true,canRead:false});
+  expect((await post('items/'+item.id+'/preview')).status()).toBe(200);
+  expect((await post('items/'+item.id+'/download')).status()).toBe(403);
   await switchTo('devon.hill');
   for(const op of ['preview','report','download','pdf','audit','verify','stamp','checkpoint']){
     expect((await post('items/'+alex.items[0].id+'/'+op)).status()).toBe(404);
@@ -31,12 +40,12 @@ test('API enforces case isolation, audit restrictions and role-specific submissi
   expect((await post('security')).status()).toBe(200);
   expect((await post('items/'+alex.items[0].id+'/preview')).status()).toBe(403);
   await post('logout');
-  const account={name:'enrolled.user',password:'Synthetic lab passphrase',role:'administrator',badge:'QV-000001'};
-  expect((await post('register',account)).status()).toBe(200);
-  actor=account.name;
-  expect((await state()).role).toBe('collector');
-  expect((await state()).cases).toEqual([]);
-  expect((await post('switch',{name:'admin.casey'})).status()).toBe(404);
-  expect((await post('manage',{})).status()).toBe(403);
-  await post('logout');
+  const account={fullName:'Test Officer',password:'Synthetic lab passphrase',badge:'DEPT-318'};
+  for(const role of ['administrator','auditor']){
+    expect((await post('register',{...account,role})).status()).toBe(403);
+  }
+  expect((await post('register',{...account,role:'lead'})).status()).toBe(200);
+  expect((await post('login',{name:'qv-dept-318',password:account.password})).status()).toBe(401);
+  expect((await post('state')).status()).toBe(401);
+  expect((await post('officers',account)).status()).toBe(401);
 });

@@ -50,6 +50,17 @@ export function enroll(name,password) {
     return {name, keys, salt:b64(salt), box:b64(box)};
   } finally { key.fill(0); }
 }
+// Re-encrypt the existing private keys so a password change preserves every signature and envelope.
+export function protectKeys({name,keys,privateKeys},password) {
+  const secret=Object.fromEntries(Object.keys(algorithms).map(role=>
+    [role,b64(privateKeys[role].export({format:'der',type:'pkcs8'}))]));
+  const salt=randomBytes(16);
+  const key=passwordKey(password,salt);
+  try{
+    const box=encrypt(key,Buffer.from(JSON.stringify(secret)),context('identity',{name,keys}));
+    return {salt:b64(salt),box:b64(box)};
+  }finally{key.fill(0);}
+}
 export function unlock({name,keys,salt,box},password) {
   const key=passwordKey(password,decode(salt));
   try {

@@ -1,15 +1,17 @@
 import {randomBytes,randomUUID} from 'node:crypto';
 import {Vault,check,clean,MAX} from './vault.mjs';
-import {algorithms,append,validate,digest,hash,wrap,unwrap,encryptEvidence,decryptEvidence,readPublic} from './crypto.mjs';
+import {algorithms,enroll,unlock,protectKeys,append,validate,digest,hash,wrap,unwrap,encryptEvidence,decryptEvidence,readPublic} from './crypto.mjs';
 
 const specialists=['scientist','expert'];
 const officers=['lead','officer'];
 const globalReaders=['auditor','administrator'];
 const teamRoles=['collector','officer',...specialists];
-const roles=[...globalReaders,...teamRoles,'lead','custodian'];
+const operational=[...teamRoles,'lead','custodian'];
+const roles=[...globalReaders,...operational];
 const badgeOf=n=>'QV-'+String(n).padStart(6,'0');
 const notFound=()=>check(false,'Case or exhibit unavailable.',404);
 const text=(s,max)=>clean(s,max)&&s.trim().length>0;
+const evidenceViewer=(role,name,meta)=>role==='collector'||(role==='officer'&&meta.submittedBy===name);
 
 // All case operations and HTTP sessions use this service. The smaller Vault
 // engine is also used independently by synthetic, in-memory performance tests.
@@ -30,6 +32,16 @@ export class CaseVault extends Vault {
       CREATE TABLE IF NOT EXISTS previews(item TEXT REFERENCES evidence(id),name TEXT REFERENCES investigators(name),
         fingerprint TEXT,box TEXT,PRIMARY KEY(item,name));
     `);
+    this.transaction(()=>{
+      if(!this.db.prepare('PRAGMA table_info(officers)').all().some(c=>c.name==='badge')){
+        this.db.exec("ALTER TABLE officers ADD COLUMN badge TEXT COLLATE NOCASE; UPDATE officers SET badge=printf('QV-%06d',number)");
+      }
+      this.db.exec(`
+        CREATE UNIQUE INDEX IF NOT EXISTS officer_badge ON officers(badge COLLATE NOCASE);
+        CREATE TABLE IF NOT EXISTS applications(name TEXT PRIMARY KEY,badge TEXT UNIQUE COLLATE NOCASE,
+          identity TEXT NOT NULL,created TEXT NOT NULL,id TEXT UNIQUE NOT NULL);
+      `);
+    });
     if(this.db.prepare('PRAGMA user_version').get().user_version<3)this.transaction(()=>{
       // Legacy holders keep their keys. Existing signed manifests and bytes are never rewritten.
       for(const row of this.db.prepare('SELECT name FROM investigators WHERE name NOT IN (SELECT name FROM officers)').all()){
@@ -44,15 +56,94 @@ export class CaseVault extends Vault {
       }
       this.db.exec('PRAGMA user_version=3');
     });
+    if(this.db.prepare('PRAGMA user_version').get().user_version===3)this.db.exec('PRAGMA user_version=4');
   }
   writeUser(user){
     super.writeUser(user);
-    if(!this.badge(user.name))this.db.prepare("INSERT INTO officers(name,baseline) VALUES(?,'')").run(user.name);
+    if(!this.badge(user.name)){
+      const {lastInsertRowid}=this.db.prepare("INSERT INTO officers(name,baseline) VALUES(?,'')").run(user.name);
+      this.db.prepare('UPDATE officers SET badge=? WHERE name=?').run(badgeOf(lastInsertRowid),user.name);
+    }
     this.db.prepare('UPDATE officers SET baseline=? WHERE name=?').run(digest({user,badge:this.badge(user.name)}),user.name);
   }
   badge(name){
-    const row=this.db.prepare('SELECT number FROM officers WHERE name=?').get(name);
-    return row && badgeOf(row.number);
+    return this.db.prepare('SELECT badge FROM officers WHERE name=?').get(name)?.badge;
+  }
+  checkBadge(name,badge){
+    check(!this.identity(name)&&!this.db.prepare('SELECT 1 FROM officers WHERE badge=? COLLATE NOCASE').get(badge),
+      'Badge or generated officer ID is already in use.',409);
+    // The existing QV-xxxxxx badge must not be another officer’s generated login.
+    check(!this.db.prepare('SELECT 1 FROM officers WHERE badge=? COLLATE NOCASE').get(name),
+      'This number matches a legacy badge. Use a different badge.',409);
+  }
+  insertProfile(user,badge){
+    this.checkBadge(user.name,badge);
+    this.db.prepare('INSERT INTO investigators(name,identity) VALUES(?,?)').run(user.name,JSON.stringify(user));
+    this.db.prepare("INSERT INTO officers(name,baseline,badge) VALUES(?,'',?)").run(user.name,badge);
+    this.writeUser(user);
+  }
+  enrollOfficer(actor,{fullName,badge,role,password}){
+    if(actor)this.authority(actor,['administrator']);
+    check(operational.includes(role),'Choose one of the six officer roles.',403);
+    check(text(fullName,100),'Enter the full name, up to 100 characters.');
+    check(typeof badge==='string'&&/^[a-z0-9][a-z0-9-]{0,23}$/i.test(badge.trim()),
+      'Enter a badge number of 1–24 letters, digits or hyphens.');
+    check(typeof password==='string'&&password.length>=12&&password.length<=256,'Use a password of 12–256 characters.');
+    badge=badge.trim().toUpperCase();
+    const name='qv-'+badge.toLowerCase();
+    return this.transaction(()=>{
+      this.checkBadge(name,badge);
+      check(!this.db.prepare('SELECT 1 FROM applications WHERE name=?').get(name),'That badge has a pending request.',409);
+      const user={...enroll(name,password),displayName:fullName.trim(),role};
+      if(actor){
+        this.insertProfile(user,badge);
+        this.log(actor.name,name,'officer created',role+' · '+badge);
+      }else{
+        this.db.prepare('INSERT INTO applications VALUES(?,?,?,?,?)')
+          .run(name,badge,JSON.stringify(user),new Date().toISOString(),randomUUID());
+        this.log(name,name,'enrollment requested',role+' · '+badge);
+      }
+      return {name,badge,role,pending:!actor};
+    });
+  }
+  applications(actor){
+    this.authority(actor,['administrator']);
+    return this.db.prepare('SELECT * FROM applications ORDER BY created').all().map(({name,badge,identity,created,id})=>{
+      const {displayName,role}=JSON.parse(identity);
+      return {name,badge,displayName,role,created,id};
+    });
+  }
+  decideEnrollment(actor,{id,decision}){
+    this.authority(actor,['administrator']);
+    check(typeof id==='string'&&['approve','deny'].includes(decision),'Choose an application and decision.');
+    return this.transaction(()=>{
+      const row=this.db.prepare('SELECT * FROM applications WHERE id=?').get(id);
+      check(row,'This request is no longer pending.',409);
+      if(decision==='approve'){
+        const user=JSON.parse(row.identity);
+        check(operational.includes(user.role)&&user.name===row.name&&user.name==='qv-'+row.badge.toLowerCase(),'Invalid application.',403);
+        this.insertProfile(user,row.badge);
+      }
+      this.db.prepare('DELETE FROM applications WHERE id=?').run(id);
+      this.log(actor.name,row.name,decision==='approve'?'enrollment approved':'enrollment denied',row.badge);
+      return {name:row.name};
+    });
+  }
+  changeInitialPassword(actor,password){
+    return this.transaction(()=>{
+      this.authority(actor);
+      const user=this.identity(actor.name);
+      check(user.initialPassword===true&&actor.initialPassword===true,'Initial password was already changed.',409);
+      check(typeof password==='string'&&password.length>=12&&password.length<=256,'Use a password of 12–256 characters.');
+      let same=false;
+      try{unlock(user,password);same=true;}catch{}
+      check(!same,'Choose a password different from the temporary one.');
+      const updated={...user,...protectKeys(actor,password)};
+      delete updated.initialPassword;
+      this.writeUser(updated);
+      this.log(actor.name,actor.name,'password changed','Initial setup completed');
+      return {...actor,initialPassword:false};
+    });
   }
   account(name,password,create=false){
     if(create)return this.transaction(()=>{
@@ -60,9 +151,9 @@ export class CaseVault extends Vault {
       this.writeUser({...this.identity(name),role:'collector'});
       return {...actor,badge:this.badge(name)};
     });
-    const actor=super.account(name,password);
+    const actor=super.account(typeof name==='string'?name.trim().toLowerCase():name,password);
     this.authority(actor);
-    return {...actor,badge:this.badge(name)};
+    return {...actor,badge:this.badge(actor.name),initialPassword:!!this.identity(actor.name).initialPassword};
   }
   authority(actor,allowed){
     const role=super.authority(actor,allowed);
@@ -71,7 +162,7 @@ export class CaseVault extends Vault {
     return role;
   }
   directory(){
-    return super.directory().map(d=>({...d,badge:this.badge(d.name)}));
+    return super.directory().map(d=>({...d,badge:this.badge(d.name),displayName:this.identity(d.name).displayName||d.name}));
   }
   decisions(actor){
     return this.authority(actor)==='auditor'?super.decisions(actor):[];
@@ -83,7 +174,8 @@ export class CaseVault extends Vault {
       const user=this.identity(name);
       check(user&&!user.revoked&&digest(user.keys)===fingerprint,'Refresh the directory first.',409);
       check(text(reason,250),'Give a reason for the decision.');
-      check(role!==user.role&&[...roles,'revoke'].includes(role),'Choose another role.');
+      check(!globalReaders.includes(user.role),'System accounts are protected.',403);
+      check(role!==user.role&&[...operational,'revoke'].includes(role),'Choose an officer role.',403);
       if(role==='revoke')user.revoked=new Date().toISOString();
       else{
         check(!this.db.prepare('SELECT 1 FROM team WHERE name=?').get(name)&&!this.owned(name),
@@ -179,7 +271,7 @@ export class CaseVault extends Vault {
     const allowed=permit && this.member(c.id,actor.name)===permit.membership;
     const owner=role==='custodian'&&row.owner===actor.name;
     const report=meta.kind==='report';
-    const visible=globalReaders.includes(role)||owner||role==='lead'||(report?meta.submittedBy===actor.name:role==='collector'||allowed);
+    const visible=globalReaders.includes(role)||owner||role==='lead'||(report?meta.submittedBy===actor.name:evidenceViewer(role,actor.name,meta)||allowed);
     return {meta,c,role,owner,report,permit:allowed?permit:null,visible};
   }
   list(actor){
@@ -214,7 +306,7 @@ export class CaseVault extends Vault {
     for(const d of this.directory()){
       if(d.revoked)continue;
       const reader=d.role==='administrator'||d.name===c.lead||
-        (this.member(c.id,d.name)&&(meta.kind==='report'?meta.submittedBy===d.name:d.role==='collector'));
+        (this.member(c.id,d.name)&&(meta.kind==='report'?meta.submittedBy===d.name:evidenceViewer(d.role,d.name,meta)));
       if(reader){
         const box=wrap(key,this.identity(d.name),meta.id);
         this.db.prepare('INSERT OR REPLACE INTO previews VALUES(?,?,?,?)').run(meta.id,d.name,d.fingerprint,JSON.stringify(box));
@@ -224,7 +316,7 @@ export class CaseVault extends Vault {
   intake(actor,{caseId,filename,note=''},bytes,kind='evidence'){
     return this.transaction(()=>{
       check(['report','evidence'].includes(kind),'Invalid submission.');
-      this.authority(actor,kind==='report'?specialists:['collector']);
+      this.authority(actor,kind==='report'?specialists:['collector','officer']);
       const c=this.scope(actor,caseId);
       const owner=this.active(c.custodian,['custodian']);
       check(text(filename,180)&&!/[\\/]/.test(filename),'Invalid filename.');
@@ -312,7 +404,7 @@ export class CaseVault extends Vault {
       const {visible,owner,role,permit,report,meta}=this.context(actor,id);
       if(!visible)notFound();
       const reportReader=report&&(role==='lead'||actor.name===meta.submittedBy);
-      check(owner||permit||reportReader||(preview&&['collector','administrator','lead'].includes(role)),
+      check(owner||permit||reportReader||(preview&&(['administrator','lead'].includes(role)||evidenceViewer(role,actor.name,meta))),
         'File access requires a custodian grant.',403);
       const {record,lookup,key:ownerKey,bytes:ownerBytes}=this.inspect(id,owner?actor:null);
       let key=ownerKey;
@@ -371,9 +463,9 @@ export class CaseVault extends Vault {
       const name=row.name;
       try{
         const user=this.identity(name);
-        const {number,baseline}=this.db.prepare('SELECT number,baseline FROM officers WHERE name=?').get(name);
+        const {badge,baseline}=this.db.prepare('SELECT badge,baseline FROM officers WHERE name=?').get(name);
         const keys=Object.keys(algorithms).every(k=>readPublic(user.keys,k));
-        return {name,badge:badgeOf(number),role:user.role,revoked:!!user.revoked,ok:!!(keys&&roles.includes(user.role)&&user.name===name&&baseline===digest({user,badge:badgeOf(number)}))};
+        return {name,badge,role:user.role,revoked:!!user.revoked,ok:!!(keys&&roles.includes(user.role)&&user.name===name&&baseline===digest({user,badge}))};
       }catch{return {name,ok:false};}
     });
     const records=this.db.prepare('SELECT id FROM evidence').all().map(({id})=>{
@@ -403,7 +495,8 @@ export function demo(){
   const [alex,riley,lead,officer,scientist,expert,admin,auditor,devon]=actors;
   vault.bootstrap(admin.name);
   for(const [name,role] of accounts){
-    if(role!=='collector'&&role!=='administrator')
+    if(role==='auditor')vault.writeUser({...vault.identity(name),role});
+    else if(role!=='collector'&&role!=='administrator')
       vault.manage(admin,{name,role,fingerprint:digest(vault.identity(name).keys),reason:'Demo enrollment'});
   }
   for(const [caseId,description,team] of [

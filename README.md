@@ -2,7 +2,11 @@
 
 **A Post-Quantum Digital Evidence Management and Benchmarking Framework**
 
-A local digital forensics lab with eight officer roles, case assignments and signed evidence access. A collector submits an exhibit to its custodian. Specialists can request individual files and submit separate reports. Security auditors can run integrity checks and research workloads.
+A local digital forensics lab with eight officer roles, case assignments and signed evidence access. Collectors and investigating officers can submit exhibits to their custodian. Specialists can request individual files and submit separate reports. Security auditors can run integrity checks and research workloads.
+
+## First login and enrollment
+
+Use the [persistent account guide](docs/CASES.md#first-login) to sign in as `admin` or `auditor`. Each account uses its own private local setup file. After changing the temporary password, an administrator can create active officers under **Officer accounts**. Badge `A-1042` generates the ID `qv-a-1042`.
 
 ## Phase 3
 
@@ -30,7 +34,7 @@ npm start
 Open [the local workspace](http://127.0.0.1:4317) and choose **Open demo workspace**. The dependencies have already been installed in this working directory. On this machine you can skip `npm ci` for the first run. Stop the server with Ctrl+C.
 
 - Demo sessions use nine temporary accounts, two cases, three exhibits and a separate expert report. Sign out to discard that demo.
-- **Create officer account** opens the persistent lab. Registry data and encrypted files live in `data/vault.sqlite`. There is no passphrase reset.
+- **Create officer account** on the login page submits a request for administrator approval. Registry data and encrypted files live in `data/vault.sqlite`. There is no passphrase reset.
 - Use simulated evidence only. The local service sees plaintext and handles keys. Names, case IDs, digests, event notes and timestamps are readable in SQLite. Downloads are plaintext. The prototype has no independent audit, FIPS validation or evidentiary certification.
 
 ## Project documents
@@ -62,6 +66,7 @@ Browser tests use a temporary Microsoft Edge profile and an in-memory service on
 | Path | Responsibility |
 | --- | --- |
 | `src/crypto.mjs` | Native crypto calls, encrypted key bundles, signed history |
+| `src/initial.mjs` | One-time local system account provisioning |
 | `src/cases.mjs` | Case policy, badges, rosters, grants, integrity review and service demo |
 | `src/vault.mjs` | Core encryption and custody transactions, isolated benchmark fixtures |
 | `src/server.mjs` | Loopback HTTP server, sessions and benchmark worker |

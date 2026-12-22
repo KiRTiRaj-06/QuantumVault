@@ -6,15 +6,18 @@ Send a JSON object, up to 8192 bytes, unless otherwise specified. An empty reque
 
 | Route under `/api/` | Request | Response |
 | --- | --- | --- |
-| `register` | name, password | Creates three key pairs and a session |
-| `login` | name, password | Unlocks identity and starts a session |
+| `register` | fullName, badge, role, password | Public enrollment request with a reserved ID. No session until approval and login. |
+| `officers` | fullName, badge, role, password | Administrator creates an active officer without switching sessions |
+| `enrollment-decision` | id, decision of approve or deny | Administrator reviews a pending request |
+| `first-password` | password | Replace a temporary system password and refresh the session cookie |
+| `login` | name (officer ID), password | Starts a session. When state returns initialPassword, only password setup and logout are available. |
 | `demo` | Empty | Creates disposable isolated vault and session |
 | `switch` | Optional name | Changes active demo actor only |
-| `state` | Empty | Name, badge, role, cases, directory, grants and permitted summaries |
+| `state` | Empty | Name, badge, role, cases, directory, grants and permitted summaries. Administrators also receive sanitized enrollment requests. |
 | `logout` | Empty | Ends session and closes demo database if applicable |
 | `cases` | caseId, description, custodian | Create case as lead |
 | `assign` | caseId, name, optional remove flag | Lead changes roster or imported custodian names initial lead |
-| `intake` | Binary bytes and `X-Meta` header | Collector registers evidence |
+| `intake` | Binary bytes and `X-Meta` header | Collector or investigating officer registers evidence in an assigned case |
 | `reports` | Binary bytes and `X-Meta` header | Specialist submits a separate signed report |
 | `security` | Empty | Auditor checks users, records and database |
 | `items/{id}/preview` | Optional zero-based page | Authorized UTF-8 or hex excerpt |

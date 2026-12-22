@@ -169,3 +169,16 @@ nav button{font-size:12px;margin:0;padding:9px 6px;white-space:normal;text-align
 dialog input[type=hidden]{display:none}
 aside nav button{padding-block:11px}
 @media(max-width:820px){.user small{display:block!important}header .row{gap:7px}.case-card{padding:16px}aside nav button{padding:7px 5px}.content{margin-top:20px}}
+.enroll label{margin:14px 0}
+.enroll select,.enroll input{margin-top:4px;padding:10px}
+#auth.enroll h2{font-size:25px;margin:12px 0 0}
+#auth.enroll p{margin:3px 0 20px}
+.id-preview{display:flex;align-items:center;gap:8px;border-radius:8px;background:#ecf8f6;color:#12665d;font-size:12px;padding:10px}
+.id-preview strong{margin-left:auto;overflow-wrap:anywhere}
+.first-login{min-height:100dvh;display:grid;place-items:center;padding:20px}
+.first-login .card{width:min(440px,100%);padding:34px}
+.first-login h2{margin-top:16px}
+.first-login button{width:100%}
+.first-login .link,.enrollment-result button,.enrollment-result small,.review-buttons{margin-top:18px}
+.enrollment-result code{font-size:17px;color:var(--teal)}
+.enrollment{margin-bottom:20px}.enrollment .person{padding-bottom:12px}

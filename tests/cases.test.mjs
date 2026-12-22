@@ -85,6 +85,25 @@ test('handoffs require assignment and cannot survive removal and reassignment',(
   assert.throws(()=>v.act(officer,exhibit,'download'));
   assert.equal(v.requests(officer).length,0);
 });
+test('investigating officers can register and preview their own evidence in assigned cases',()=>{
+  assert.throws(()=>v.intake(officer,{...meta,caseId:'IR-017'},data),e=>e.status===404);
+  assert.throws(()=>v.intake(officer,meta,data,'report'),e=>e.status===403);
+  const item=v.intake(officer,meta,data);
+  const uploaded=v.list(officer).find(r=>r.id===item.id);
+  assert.equal(uploaded.submittedBy,officer.name);
+  assert.equal(uploaded.preview,true);
+  assert.equal(uploaded.canRead,false);
+  assert.equal(uploaded.events[0].actor,officer.name);
+  assert.equal(uploaded.events[0].owner,custodian.name);
+  assert.equal(v.act(officer,item.id,'preview').text,data.toString());
+  assert.throws(()=>v.act(officer,item.id,'download'),e=>e.status===403);
+  assert.equal(v.list(officer).some(r=>r.id===exhibit),false);
+  assert.deepEqual(v.act(custodian,item.id,'download'),data);
+  v.assign(lead,{caseId:meta.caseId,name:officer.name,remove:true});
+  assert.throws(()=>v.intake(officer,meta,data),e=>e.status===404);
+  assert.throws(()=>v.act(officer,item.id,'preview'),e=>e.status===404);
+  v.assign(lead,{caseId:meta.caseId,name:officer.name});
+});
 test('legacy upgrade preserves the original head and encrypted file',t=>{
   const dir=mkdtempSync(join(tmpdir(),'qv-03-'));
   t.after(()=>rmSync(dir,{recursive:true,force:true}));

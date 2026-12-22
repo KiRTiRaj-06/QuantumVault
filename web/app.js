@@ -3,7 +3,7 @@ const $=s=>document.querySelector(s), app=$('#app'), dialog=$('dialog');
 const icon=(name,size=18)=>`<svg aria-hidden="true" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round">${icons[name]}</svg>`;
 const esc=x=>String(x).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 const logo=`<div class="logo"><svg viewBox="0 0 40 44" width="34" height="38" fill="none" stroke="currentColor" stroke-width="3.3"><path d="M20 2 37 12V31L20 41 3 31V12Z"/><path d="M20 10 30 16V27L20 33 10 27V16Z M20 22 37 32"/></svg>QuantumVault</div>`;
-const pages={cases:['FolderClosed','Cases'],reports:['FileText','Case reports'],requests:['ArrowRightLeft','Access requests'],security:['ShieldCheck','Security review'],vault:['Vault','Evidence vault'],history:['History','Custody log'],bench:['ChartNoAxesCombined','Benchmark lab'],study:['Activity','Research charts'],keys:['KeyRound','Key directory']};
+const pages={accounts:['UserRound','Officer accounts'],cases:['FolderClosed','Cases'],reports:['FileText','Case reports'],requests:['ArrowRightLeft','Access requests'],security:['ShieldCheck','Security review'],vault:['Vault','Evidence vault'],history:['History','Custody log'],bench:['ChartNoAxesCombined','Benchmark lab'],study:['Activity','Research charts'],keys:['KeyRound','Key directory']};
 const labels={grant:'Access granted',withdraw:'Access withdrawn',access:'Delegated file access',rotate:'Custodian keys rotated',intake:'Evidence registered',checkpoint:'Checkpoint signed',verify:'Integrity verified',transfer:'Custody transferred',download:'Download authorized'};
 const date=d=>new Date(d).toLocaleString('en-GB',{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit'});
 const size=n=>n<1024?n+' B':n<1048576?(n/1024).toFixed(1)+' KiB':(n/1048576).toFixed(1)+' MiB';
@@ -29,7 +29,48 @@ async function api(path,data={},file){
   return (path.endsWith('/download')||path.endsWith('/pdf'))?r.blob():r.json();
 }
 async function refresh(){
-  state=await api('state');render();
+  state=await api('state');
+  if(state.initialPassword)return initialPassword();
+  render();
+}
+const officerRoles=['collector','custodian','lead','officer','scientist','expert'];
+function officerFields(){
+  return `<label>Full name<input name="fullName" required maxlength="100" autocomplete="off" placeholder="Officer’s full name"></label>
+  <label>Badge number<input name="badge" required maxlength="24" pattern="[A-Za-z0-9][A-Za-z0-9\\-]{0,23}" autocomplete="off" placeholder="A-1042"></label>
+  <div class="id-preview">${icon('UserRound',16)} Officer ID <strong data-account-id aria-live="polite">Enter a badge number</strong></div>
+  <label>Officer role<select name="role" required><option value="" disabled selected>Select a role</option>
+  ${officerRoles.map(r=>`<option value="${r}">${roleNames[r]}</option>`).join('')}</select></label>
+  <label>Password<input name="password" required minlength="12" maxlength="256" type="password" autocomplete="new-password" placeholder="At least 12 characters"></label>`;
+}
+document.addEventListener('input',e=>{
+  if(e.target.name!=='badge')return;
+  const badge=e.target.value.trim();
+  e.target.form.querySelector('[data-account-id]').textContent=badge?'qv-'+badge.toLowerCase():'Enter a badge number';
+});
+function initialPassword(){
+  app.innerHTML=`<div class="first-login"><div class="card pad">
+    <span class="tile">${icon('KeyRound',25)}</span><h2>Set your password</h2>
+    <p>You signed in as <b>${esc(state.name)}</b> with a temporary password. Choose a new one to open your workspace.</p>
+    <form id="first-password">
+      <label>New password<input name="password" required minlength="12" maxlength="256" type="password" autocomplete="new-password" placeholder="At least 12 characters"></label>
+      <label>Confirm password<input name="confirm" required minlength="12" maxlength="256" type="password" autocomplete="new-password"></label>
+      <button class="primary">Save password and continue</button>
+      <button type="button" class="link" data-do="logout">Sign out</button>
+    </form></div></div>`;
+}
+function accountsPanel(){
+  const {applications,directory}=state;
+  return `${applications.length?`<section class="card pad enrollment"><h3>Awaiting approval · ${applications.length}</h3>
+    <p>Confirm each officer’s name, badge and requested role before approving.</p>
+    ${applications.map(a=>`<div class="person"><div class="grow"><strong>${esc(a.displayName)}</strong><small>${esc(a.name)} · ${esc(a.badge)} · ${roleNames[a.role]}</small></div>
+      ${button('review/'+a.id,'Review','UserRound')}</div>`).join('')}</section>`:''}
+    <section class="card"><div class="toolbar"><h3>Account directory</h3>
+    <div class="search">${icon('Search')}<input id="account-search" aria-label="Search officers" placeholder="Search by name, ID or badge"></div></div>
+    <div class="scroll"><table><thead><tr><th>Full name</th><th>Officer ID</th><th>Badge</th><th>Role</th><th>Status</th><th></th></tr></thead><tbody>
+    ${directory.map(d=>`<tr><td><b>${esc(d.displayName)}</b></td><td>${esc(d.name)}</td><td>${esc(d.badge)}</td><td>${roleNames[d.role]}</td>
+    <td><span class="${d.revoked?'muted':'pill'}">${d.revoked?'Revoked':'Active'}</span></td>
+    <td>${officerRoles.includes(d.role)&&!d.revoked?button('manage/'+d.name,'Manage','UserRound'):`<small>${d.revoked?'':'System account'}</small>`}</td></tr>`).join('')}
+    </tbody></table></div><footer>Only administrators can approve requests and create active officers.</footer></section>`;
 }
 function login(register=false){
   clearTimeout(lockTimer);state=null;result=null;experiment=null;current=null;review=null;caseFilter='';page='cases';dialog.innerHTML='';
@@ -39,26 +80,27 @@ function login(register=false){
   <p>Register encrypted exhibits, sign each handoff and measure post-quantum performance.</p></div>
   <small>FIPS 203 &nbsp; / &nbsp; FIPS 204 &nbsp; / &nbsp; FIPS 205</small></section>
   <div class="access"><form id="auth"><span class="tile">${icon('Fingerprint',30)}</span>
-  <h2>${register?'Create officer':'Unlock workspace'}</h2>
-  <p>${register?'You’ll receive a unique badge and start as an unassigned collector.':'Sign in with your local officer account.'}</p>
-  <label>Officer ID<input name="name" required autocomplete="username" placeholder="alex.morgan" maxlength="32"></label>
-  <label>Passphrase<input name="password" type="password" autocomplete="${register?'new':'current'}-password" placeholder="At least 12 characters" required minlength="12" maxlength="256"></label>
-  <button class="primary">${register?'Create account':'Unlock vault'} ${icon('ArrowRight')}</button>
+  <h2>${register?'Create officer account':'Unlock workspace'}</h2>
+  <p>${register?'Submit your details for administrator approval.':'Sign in with your officer ID and password.'}</p>
+  ${register?officerFields():`<label>Officer ID<input name="name" required autocomplete="username" placeholder="Enter your officer ID" maxlength="32"></label>
+  <label>Password<input name="password" type="password" autocomplete="current-password" placeholder="Enter your password" required minlength="12" maxlength="256"></label>`}
+  <button class="primary">${register?'Submit request':'Unlock vault'} ${icon('ArrowRight')}</button>
   <button type="button" class="link" data-do="${register?'login':'register'}">${register?'Back to sign in':'Create officer account'}</button>
-  <div class="divider">OR</div><button type="button" data-do="demo">${icon('FlaskConical')} Open demo workspace</button>
+  ${register?'':`<div class="divider">OR</div><button type="button" data-do="demo">${icon('FlaskConical')} Open demo workspace</button>`}
   <small>Local research prototype. Use simulated evidence only.<br>Demo records disappear when you sign out.</small>
   </form></div></main>`;
+  $('#auth').classList.toggle('enroll',register);
   $('#auth').dataset.action=register?'register':'login';
 }
 let experiment,source;
 function keyPanel(){
   return `<section class="card pad"><div class="spread"><h3>Public key fingerprints</h3><button class="primary" data-do="rotate">${icon('RefreshCw')}Rotate my keys</button></div>
   <p>SHA-256 over each account’s three public keys. Compare the full value over a separate trusted channel.</p>
-  ${state.directory.map(d=>`<div class="person"><span class="tile">${icon('UserRound')}</span><div><strong>${esc(d.name)} ${d.name===state.name?' · You':''}</strong>
+  ${state.directory.map(d=>`<div class="person"><span class="tile">${icon('UserRound')}</span><div><strong>${esc(d.displayName)} ${d.displayName!==d.name?' · '+esc(d.name):''} ${d.name===state.name?' · You':''}</strong>
   <small>${roleNames[d.role]} · ${esc(d.badge)}${d.revoked?' · Revoked': ''}${d.holdings!=null?' · '+d.holdings+' exhibits':''}</small></div>
   ${!d.revoked && d.name!==state.name?`<div class="row right">
     ${state.demo?`<button data-do="as/${esc(d.name)}">View as ${esc(d.name)}</button>`:''}
-    ${state.role==='administrator'?`<button data-do="manage/${esc(d.name)}">Manage ${esc(d.name)}</button>`:''}</div>`:''}
+    ${state.role==='administrator'&&officerRoles.includes(d.role)?`<button data-do="manage/${esc(d.name)}">Manage ${esc(d.name)}</button>`:''}</div>`:''}
   <code>${esc(d.fingerprint)}</code></div>`).join('')}</section>
   ${state.role==='auditor'?`<section class="card pad decisions"><h3>Account activity</h3><p>Most recent 200 administrative decisions and key changes.</p>
   ${state.decisions.map(d=>`<div class="event">${icon('History')}<div><b>${esc(d.subject)} · ${esc(d.action)}</b><small>${esc(d.actor)} · ${date(d.at)}</small><p>${esc(d.reason)}</p></div></div>`).join('')}</section>`:''}`;
@@ -107,7 +149,7 @@ const roleNames={collector:'Evidence collector',custodian:'Evidence custodian',l
 const specialist=()=>['scientist','expert'].includes(state.role);
 const who=n=>state.directory.find(d=>d.name===n);
 const badge=n=>who(n)?.badge||'';
-const person=d=>esc(d.name)+' · '+esc(d.badge)+' · '+roleNames[d.role];
+const person=d=>esc(d.displayName||d.name)+' · '+esc(d.badge)+' · '+roleNames[d.role];
 const options=arr=>arr.map(d=>`<option value="${esc(d.name)}">${person(d)}</option>`).join('');
 const button=(op,title,ico='ArrowRight',primary=false)=>`<button class="${primary?'primary':''}" data-do="${esc(op)}">${icon(ico,16)}${esc(title)}</button>`;
 let caseFilter='',review;
@@ -120,7 +162,7 @@ function casePanel(){
     return `<article class="card case-card">
       <div class="spread"><span class="tile">${icon('FolderClosed',24)}</span><small>${c.created?date(c.created):''}</small></div>
       <h2>${esc(c.id)}</h2><p>${esc(c.description)}</p>
-      <div class="team">${team.map(d=>`<div><span>${esc(d.name)} <small>${roleNames[d.role]}</small></span><b>${esc(d.badge)}</b></div>`).join('')}</div>
+      <div class="team">${team.map(d=>`<div><span>${esc(d.displayName)} <small>${roleNames[d.role]}</small></span><b>${esc(d.badge)}</b></div>`).join('')}</div>
       <div class="case-foot"><small>${records.filter(i=>i.kind!=='report').length} visible exhibit${records.filter(i=>i.kind!=='report').length===1?'':'s'} · ${records.filter(i=>i.kind==='report').length} report${records.filter(i=>i.kind==='report').length===1?'':'s'}</small>
       <div class="row">${button('case/'+k,'Open case','Vault',true)}${canAssign?button('team/'+k,c.lead?'Manage team':'Assign lead','UserRound'):''}</div></div>
     </article>`;
@@ -150,18 +192,21 @@ function securityPanel(){
 function render(){
   const {name,demo,role}=state;
   const audit=role==='auditor';
+  const canRegisterEvidence=['collector','officer'].includes(role);
   const allowed=['cases','vault','keys'];
+  if(role==='administrator'&&!demo)allowed.push('accounts');
   if(role!=='collector'&&role!=='officer')allowed.push('reports');
   if(['custodian','lead','officer','scientist','expert','auditor'].includes(role))allowed.push('requests');
   if(['custodian','lead','auditor','administrator'].includes(role))allowed.push('history');
   if(audit)allowed.push('security','bench','study');
   if(!allowed.includes(page))page='cases';
   if(!state.cases.some(c=>c.id===caseFilter))caseFilter='';
-  const tools=page==='cases'&&role==='lead'?button('create','Create case','Plus',true):
-    page==='vault'&&role==='collector'&&state.cases.length?button('intake','Register evidence','Plus',true):
+  const tools=page==='accounts'?button('new-officer','Create officer account','Plus',true):
+    page==='cases'&&role==='lead'?button('create','Create case','Plus',true):
+    page==='vault'&&canRegisterEvidence&&state.cases.length?button('intake','Register evidence','Plus',true):
     page==='reports'&&specialist()&&state.cases.length?button('reports','Upload report','Upload',true):'';
-  const hint={cases:role==='administrator'?'Read-only case oversight. Manage accounts in the key directory.':'Open a case to review the assigned team and records.',
-    vault:role==='collector'?'Register exhibits and review files within your assignments.':specialist()?'Request access from the custodian to open a restricted exhibit.':'Review exhibits and their signed histories.',
+  const hint={accounts:'Create officers, approve requests and manage operational roles.',cases:role==='administrator'?'Read-only case oversight. Use Officer accounts to manage your team.':'Open a case to review the assigned team and records.',
+    vault:role==='collector'?'Register exhibits and review files within your assignments.':role==='officer'?'Register exhibits, review your submissions and access individual handoffs.':specialist()?'Request access from the custodian to open a restricted exhibit.':'Review exhibits and their signed histories.',
     reports:'Scientific findings and expert reports are stored separately from original evidence.',
     history:'Signed events for records available to your role.',requests:'Review individual access requests and signed handoffs.',
     bench:'Run cryptographic benchmarks on synthetic data.',study:'Compare verification time and storage by workload.',security:'Read-only integrity checks and account oversight.',keys:'Compare badge numbers and public key fingerprints independently.'};
@@ -176,6 +221,12 @@ function render(){
   <div class="content"><section class="heading"><div><h1>${pages[page][1]}</h1><p>${hint[page]}</p></div>${tools}</section>
   <div id="panel"></div></div></main></div>`;
   const panel=$('#panel');
+  if(page==='accounts'){
+    panel.innerHTML=accountsPanel();
+    $('#account-search').oninput=e=>{
+      for(const row of panel.querySelectorAll('tbody tr'))row.hidden=!row.textContent.toLowerCase().includes(e.target.value.trim().toLowerCase());
+    };
+  }
   if(page==='cases')panel.innerHTML=casePanel();
   if(page==='security')panel.innerHTML=securityPanel();
   if(page==='requests')panel.innerHTML=requestPanel();
@@ -253,6 +304,25 @@ async function action(op){
   if(op==='close'){dialog.close();dialog.innerHTML='';return;}
   if(op==='login'||op==='register')return login(op==='register');
   if(op==='logout'){await api(op);login();return;}
+  if(op==='new-officer'){
+    return modal('Create officer account',`<form id="new-officer" class="enroll">
+      <p>The officer can sign in immediately with the generated ID and the password you enter.</p>
+      ${officerFields()}
+      <button class="primary">${icon('Plus')} Create account</button>
+    </form>`);
+  }
+  if(op.startsWith('review/')){
+    const a=state.applications.find(x=>x.id===op.slice(7));
+    return modal('Review enrollment',`<p>${esc(a.displayName)} · ${roleNames[a.role]}</p>
+      <p>Badge ${esc(a.badge)} · Officer ID <b>${esc(a.name)}</b></p>
+      <p>Approval activates this account. Declining releases the badge number.</p>
+      <div class="row review-buttons">${button('approve-account/'+a.id,'Approve account','Check',true)}${button('deny-account/'+a.id,'Decline request','X')}</div>`);
+  }
+  if(op.startsWith('approve-account/')||op.startsWith('deny-account/')){
+    const decision=op.startsWith('approve-')?'approve':'deny';
+    await api('enrollment-decision',{id:op.split('/')[1],decision});
+    dialog.close();await refresh();toast(decision==='approve'?'Officer account activated.':'Request declined.');return;
+  }
   if(op==='demo'){await api(op);page='cases';return refresh();}
   if(op==='refresh')return refresh();
   if(op==='choose')return modal('Switch demo role',`<div class="demo-list">${state.directory.filter(d=>!d.revoked&&d.name!==state.name).map(d=>`<button data-do="as/${esc(d.name)}"><span>${roleNames[d.role]}<small>${esc(d.name)} · ${esc(d.badge)}</small></span>${icon('ChevronRight')}</button>`).join('')}</div>`);
@@ -336,7 +406,7 @@ async function action(op){
     const user=state.directory.find(d=>d.name===op.slice(7));
     modal('Manage '+esc(user.name),`<form id="manage"><p>Current role · ${roleNames[user.role]} · ${user.badge} · ${user.holdings} exhibits</p>
     <input type="hidden" name="name" value="${esc(user.name)}"><input type="hidden" name="fingerprint" value="${esc(user.fingerprint)}">
-    <label>Decision<select name="role" required><option value="">Select a change</option>${[...Object.keys(roleNames),'revoke'].filter(r=>r!==user.role).map(r=>`<option value="${r}">${r==='revoke'?'Revoke account keys':'Assign '+roleNames[r]}</option>`).join('')}</select></label>
+    <label>Decision<select name="role" required><option value="">Select a change</option>${[...officerRoles,'revoke'].filter(r=>r!==user.role).map(r=>`<option value="${r}">${r==='revoke'?'Revoke account keys':'Assign '+roleNames[r]}</option>`).join('')}</select></label>
     <label>Reason<input name="reason" required maxlength="250"></label>
     <p>Remove case assignments before changing roles. Revocation is permanent and freezes any remaining holdings.</p>
     <label class="row"><input type="checkbox" required>I understand the effect of this decision.</label><button class="primary">Apply decision</button></form>`);
@@ -386,7 +456,30 @@ document.addEventListener('submit',e=>{
   e.preventDefault();
   const form=e.target,data=Object.fromEntries(new FormData(form));
   handle(e.submitter||form.querySelector('button'),async()=>{
-    if(form.id==='auth')await api(form.dataset.action,data);
+    if(form.id==='auth'&&form.dataset.action==='login'){
+      await api('login',data);
+      page='accounts';
+    }
+    if(form.id==='first-password'){
+      if(data.password!==data.confirm)throw Error('Passwords do not match.');
+      await api('first-password',{password:data.password});
+      page='accounts';
+    }
+    if(form.id==='new-officer'||form.dataset.action==='register'){
+      const created=await api(form.id==='new-officer'?'officers':'register',data);
+      form.reset();
+      if(created.pending){
+        login();
+        $('#auth [name=name]').value=created.name;
+      }else await refresh();
+      modal(created.pending?'Request submitted':'Officer account created',`<div class="enrollment-result">
+        <p>${esc(data.fullName)} · ${roleNames[created.role]}</p>
+        <p>Badge ${esc(created.badge)}</p>
+        <small>Officer ID</small><code>${esc(created.name)}</code>
+        <p>${created.pending?'An administrator must approve this request before you can sign in.':'Share this ID and the password privately with the officer. Your administrator session is still active.'}</p>
+        ${button('close','Done','Check',true)}</div>`);
+      return;
+    }
     if(form.id==='rotate'||form.id==='manage'){
       await api(form.id,data);toast(form.id==='rotate'?'Keys rotated. Confirm your new fingerprint.':'Decision recorded.');
     }

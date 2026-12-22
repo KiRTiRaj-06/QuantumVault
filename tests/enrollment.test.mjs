@@ -1,0 +1,58 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {mkdtempSync,rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {CaseVault} from '../src/cases.mjs';
+import {provision} from '../src/initial.mjs';
+import {digest} from '../src/crypto.mjs';
+
+test('reserved accounts, badge-based logins, approvals and rotation survive restart',t=>{
+  const dir=mkdtempSync(join(tmpdir(),'qv-users-'));
+  const path=join(dir,'vault.sqlite');
+  let v=new CaseVault(path);
+  t.after(()=>{v.db.close();rmSync(dir,{recursive:true,force:true});});
+  const setup={};
+  provision(v,({name,password})=>setup[name]=password);
+  assert.deepEqual(Object.keys(setup),['admin','auditor']);
+  assert.notEqual(setup.admin,setup.auditor);
+  const admin=v.account('admin',setup.admin);
+  const auditor=v.account('auditor',setup.auditor);
+  const pass='test account password for officers';
+  assert.throws(()=>v.changeInitialPassword(admin,setup.admin));
+  const active=v.changeInitialPassword(admin,pass);
+  assert.equal(active.initialPassword,false);
+  assert.throws(()=>v.account('admin',setup.admin));
+  assert.throws(()=>v.changeInitialPassword(admin,'a second temporary password'));
+  v.changeInitialPassword(auditor,pass);
+  const profile={badge:'a-0219',role:'custodian',fullName:'Taylor Singh',password:pass};
+  for(const role of ['administrator','auditor','bogus']){
+    assert.throws(()=>v.enrollOfficer(null,{...profile,role}));
+    assert.throws(()=>v.enrollOfficer(active,{...profile,role}));
+  }
+  assert.throws(()=>v.enrollOfficer(auditor,profile));
+  assert.throws(()=>v.manage(active,{name:'auditor',role:'revoke',reason:'test',fingerprint:digest(auditor.keys)}));
+  const request=v.enrollOfficer(null,profile);
+  assert.equal(request.name,'qv-a-0219');
+  assert.throws(()=>v.account(request.name,pass));
+  assert.throws(()=>v.enrollOfficer(active,{...profile,badge:'A-0219'}));
+  const [pending]=v.applications(active);
+  assert(!pending.identity&&!pending.password);
+  assert.throws(()=>v.decideEnrollment(auditor,{id:pending.id,decision:'approve'}));
+  v.decideEnrollment(active,{id:pending.id,decision:'approve'});
+  assert.throws(()=>v.decideEnrollment(active,{id:pending.id,decision:'approve'}));
+  const officer=v.account('QV-A-0219',pass);
+  assert.equal(v.authority(officer),'custodian');
+  assert.throws(()=>v.manage(active,{name:officer.name,role:'administrator',reason:'test',fingerprint:digest(officer.keys)}));
+  assert.throws(()=>v.enrollOfficer(active,{...profile,badge:' A-0219 '}));
+  v.rotate(officer,pass);
+  const {name}=v.enrollOfficer(active,{...profile,badge:'01002',role:'scientist'});
+  assert.equal(name,'qv-01002');
+  v.db.close();
+  v=new CaseVault(path);
+  provision(v,()=>assert.fail('Unexpected password reset'));
+  assert.equal(v.directory().find(u=>u.name===officer.name).displayName,profile.fullName);
+  assert.equal(v.authority(v.account(name,pass)),'scientist');
+  assert.equal(v.account('admin',pass).initialPassword,false);
+  assert(v.audit(v.account('auditor',pass)).users.every(u=>u.ok));
+});

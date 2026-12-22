@@ -135,7 +135,7 @@ export class Vault {
       const role=this.authority(actor);
       if(!demo)this.account(actor.name,password);
       else password=randomBytes(32).toString('hex');
-      const identity={...enroll(actor.name,password),role};
+      const identity={...this.identity(actor.name),...enroll(actor.name,password),role};
       const next=unlock(identity,password);
       const previous=digest(actor.keys);
       this.db.prepare('INSERT INTO historical VALUES(?,?,?)').run(previous,actor.name,JSON.stringify(actor.keys));

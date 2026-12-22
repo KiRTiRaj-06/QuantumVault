@@ -1,5 +1,7 @@
 import {authority,timestamp,verifiedStamps} from './time.mjs';
 import {pdf} from './pdf.mjs';
+import {setup} from './initial.mjs';
+import {dirname,join} from 'node:path';
 import { createServer } from 'node:http';
 import { randomBytes } from 'node:crypto';
 import { readFileSync,mkdirSync } from 'node:fs';
@@ -13,7 +15,9 @@ const port=Number(process.env.PORT||4317);
 const host='127.0.0.1:'+port;
 const local=path=>new URL(path,import.meta.url);
 if(!process.env.QV_DB) mkdirSync(local('../data/'),{recursive:true});
-const db=new CaseVault(process.env.QV_DB||fileURLToPath(local('../data/vault.sqlite')));
+const dbPath=process.env.QV_DB||fileURLToPath(local('../data/vault.sqlite'));
+const db=new CaseVault(dbPath);
+if(dbPath!==':memory:'||process.env.QV_SETUP_DIR)setup(db,process.env.QV_SETUP_DIR||join(dirname(dbPath),'first-login'));
 const sessions=new Map();
 const assets=new Map();
 for (const [url,file,mime] of [
@@ -80,8 +84,9 @@ createServer(async(req,res)=>{
       body=JSON.parse(upload ? decodeURIComponent(req.headers['x-meta']) : bytes.toString());
       if (!body || Array.isArray(body) || typeof body!=='object') throw Error();
     }catch{check(false,'Invalid request.');}
-    if(['/api/login','/api/register','/api/demo'].includes(path)){
-      const session=path==='/api/demo'?demo():{vault:db,actor:db.account(body.name,body.password,path==='/api/register')};
+    if(path==='/api/register')return json(db.enrollOfficer(null,body));
+    if(['/api/login','/api/demo'].includes(path)){
+      const session=path==='/api/demo'?demo():{vault:db,actor:db.account(body.name,body.password)};
       if(session.actors) session.actor=session.actors[0];
       session.vault.log(session.actor.name,'session',path.slice(5),'Local session opened');
       close(token);
@@ -95,6 +100,15 @@ createServer(async(req,res)=>{
     s.until=Date.now()+900000;
     const {vault,actor,actors}=s;
     const role=vault.authority(actor);
+    if(actor.initialPassword){
+      check(vault.identity(actor.name).initialPassword,'Password updated. Sign in again.',401);
+      if(path==='/api/state')return json({name:actor.name,initialPassword:true});
+      check(path==='/api/first-password'&&req.headers['x-actor']===actor.name,'Set your permanent password first.',403);
+      s.actor=vault.changeInitialPassword(actor,body.password);
+      const next=randomBytes(32).toString('hex');
+      sessions.delete(token);sessions.set(next,s);cookie(next);
+      return json({ok:true});
+    }
     if(path==='/api/state'){
       const {label,mode}=authority(!!actors);
       const cases=vault.cases(actor);
@@ -104,7 +118,7 @@ createServer(async(req,res)=>{
         if(!['administrator','auditor'].includes(role))delete user.holdings;
         return user;
       });
-      return json({name:actor.name,badge:vault.badge(actor.name),role,demo:!!actors,directory,cases,requests:vault.requests(actor),
+      return json({name:actor.name,badge:vault.badge(actor.name),role,applications:role==='administrator'?vault.applications(actor):[],demo:!!actors,directory,cases,requests:vault.requests(actor),
         items:vault.list(actor),decisions:vault.decisions(actor),clock:{mode,label}});
     }
     check(req.headers['x-actor']===actor.name,'Workspace changed. Refresh this page.',409);
@@ -114,6 +128,10 @@ createServer(async(req,res)=>{
       vault.authority(selected);
       s.actor=selected;
       return json({});
+    }
+    if(path==='/api/officers'||path==='/api/enrollment-decision'){
+      check(!actors,'Use the persistent administrator account for enrollment.',403);
+      return json(path==='/api/officers'?vault.enrollOfficer(actor,body):vault.decideEnrollment(actor,body));
     }
     if(path==='/api/manage') return json(vault.manage(actor,body));
     if(path==='/api/rotate'){
