@@ -1,0 +1,113 @@
+import { createServer } from 'node:http';
+import { randomBytes } from 'node:crypto';
+import { readFileSync,mkdirSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { Worker } from 'node:worker_threads';
+import * as icons from 'lucide';
+import { Vault, MAX, check, demo } from './vault.mjs';
+
+const port=Number(process.env.PORT||4317);
+const host='127.0.0.1:'+port;
+const local=path=>new URL(path,import.meta.url);
+if(!process.env.QV_DB) mkdirSync(local('../data/'),{recursive:true});
+const db=new Vault(process.env.QV_DB||fileURLToPath(local('../data/vault.sqlite')));
+const sessions=new Map();
+const assets=new Map();
+for (const [url,file,mime] of [
+  ['/','../web/index.html','text/html'],['/app.js','../web/app.js','text/javascript'],
+  ['/style.css','../web/style.css','text/css'],
+  ['/inter.woff2','../node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2','font/woff2']
+]) assets.set(url,[mime,readFileSync(local(file))]);
+const names='Vault Fingerprint FolderClosed ShieldCheck ArrowRightLeft ChartNoAxesCombined Plus Search ChevronRight FileText FileJson FileSpreadsheet File LockKeyhole LogOut Download X BadgeCheck Activity History UserRound ArrowRight KeyRound Clock3 Upload CloudUpload Shield Check CircleCheck Database HardDrive FlaskConical RefreshCw Play FileCheck2 Layers3'.split(' ');
+const glyphs=Object.fromEntries(names.map(name=>{
+  if(!icons[name]) throw Error('Missing icon '+name);
+  return [name,icons[name].map(([tag,attrs])=>'<'+tag+' '+Object.entries(attrs).map(([k,v])=>k+'="'+v+'"').join(' ')+'/>').join('')];
+}));
+assets.set('/icons.js',['text/javascript','export default '+JSON.stringify(glyphs)]);
+function close(token){
+  const session=sessions.get(token);
+  if(session?.actors) session.vault.db.close();
+  sessions.delete(token);
+}
+setInterval(()=>{for(const [k,s] of sessions) if(s.until<Date.now()) close(k);},30000).unref();
+async function read(req,max){
+  const chunks=[];
+  let total=0;
+  for await(const chunk of req){
+    total+=chunk.length;
+    check(total<=max,'Request too large.',413);
+    chunks.push(chunk);
+  }
+  return Buffer.concat(chunks);
+}
+let busy=false;
+async function run(count){
+  check([5,20,100].includes(count),'Invalid iteration count');
+  check(!busy,'Benchmark already running.',409);
+  busy=true;
+  try {
+    return await new Promise((resolve,reject)=>{
+      const worker=new Worker(local('bench.mjs'),{workerData:count});
+      worker.once('message',resolve);
+      worker.once('error',reject);
+    });
+  } finally {busy=false;}
+}
+
+createServer(async(req,res)=>{
+  res.setHeader('X-Content-Type-Options','nosniff');
+  res.setHeader('Content-Security-Policy',"default-src 'self'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'; form-action 'self'");
+  res.setHeader('Cache-Control','no-store');
+  res.setHeader('Referrer-Policy','no-referrer');
+  const send=(type,data)=>{res.setHeader('Content-Type',type);res.end(data);};
+  const json=value=>send('application/json',JSON.stringify(value));
+  try {
+    const path=req.url;
+    check(req.headers.host===host,'Invalid host.',403);
+    if(req.method==='GET' && assets.has(path)) return send(...assets.get(path));
+    check(req.method==='POST' && req.headers.origin==='http://'+host &&
+      req.headers['x-vault']==='1','Local application requests only.',403);
+    const token=req.headers.cookie?.match(/(?:^|; *)qv=([0-9a-f]{64})(?:;|$)/)?.[1];
+    const cookie=value=>res.setHeader('Set-Cookie','qv='+value+'; HttpOnly; SameSite=Strict; Path=/'+(value?'':'; Max-Age=0'));
+    if(path==='/api/logout'){ close(token);cookie('');return json({}); }
+    const upload=path==='/api/intake';
+    const bytes=await read(req,upload?MAX:8192);
+    let body;
+    try{
+      body=JSON.parse(upload ? decodeURIComponent(req.headers['x-meta']) : bytes.toString());
+      if (!body || Array.isArray(body) || typeof body!=='object') throw Error();
+    }catch{check(false,'Invalid request.');}
+    if(['/api/login','/api/register','/api/demo'].includes(path)){
+      const session=path==='/api/demo'?demo():{vault:db,actor:db.account(body.name,body.password,path==='/api/register')};
+      if(session.actors) session.actor=session.actors[0];
+      close(token);
+      const id=randomBytes(32).toString('hex');
+      sessions.set(id,{...session,until:Date.now()+900000});
+      cookie(id);
+      return json({ok:true});
+    }
+    const s=sessions.get(token);
+    if(!s || s.until<=Date.now()){close(token);check(false,'Unlock your workspace to continue.',401);}
+    s.until=Date.now()+900000;
+    const {vault,actor,actors}=s;
+    if(path==='/api/state') return json({name:actor.name,demo:!!actors,directory:vault.directory(),items:vault.list(actor)});
+    check(req.headers['x-actor']===actor.name,'Workspace changed. Refresh this page.',409);
+    if(path==='/api/switch' && actors){
+      s.actor=actors.find(a=>a!==actor);
+      return json({});
+    }
+    if(upload) return json(vault.intake(actor,body,bytes));
+    if(path==='/api/benchmark') return json(await run(body.iterations));
+    const match=path.match(/^\/api\/items\/([a-f0-9-]{36})\/(verify|download|transfer|checkpoint|report)$/);
+    check(match,'Unknown route.',404);
+    const result=vault.act(actor,match[1],match[2],body);
+    if(match[2]==='download'){
+      res.setHeader('Content-Disposition','attachment; filename="evidence.bin"');
+      return send('application/octet-stream',result);
+    }
+    json(result);
+  }catch(e){
+    res.statusCode=e.status||500;
+    json({error:e.status?e.message:'Operation failed.'});
+  }
+}).listen(port,'127.0.0.1',()=>console.log('QuantumVault ready at http://'+host));

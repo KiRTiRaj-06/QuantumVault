@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>QuantumVault · System architecture</title>
+<style>
+@page{size:A4 landscape;margin:9mm}
+*{box-sizing:border-box}body{margin:0;background:#eef3f6;font:15px/1.45 'Segoe UI',Arial,sans-serif;color:#142d40}
+main{max-width:1180px;margin:24px auto;padding:40px 46px;background:#fff;border-radius:12px}
+header,footer,.top,.stack,.rail,.legend{display:flex;align-items:center;gap:18px}
+header,footer{justify-content:space-between}
+.tag,small,.label{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:1.6px;color:#18786e}
+.tag{border:1px solid #c5ded8;border-radius:20px;padding:6px 14px}
+h1{font-size:36px;margin:6px 0 0;letter-spacing:-1.3px}p{margin:4px 0;color:#50657a}
+h2{font-size:18px;letter-spacing:-.3px;margin:5px 0}h3{font-size:15px;margin:0 0 3px}
+.diagram{border:1px dashed #80b6ae;border-radius:16px;background:#fafdfd;padding:19px 24px;margin:23px 0 18px}
+.top>div:not(.arrow),.stack>div{flex:1;background:white;border:1px solid #d6e2e9;padding:16px 18px;border-radius:10px;align-self:stretch}
+.top{margin-top:13px}.top .service{background:#112f43;color:white;border-color:#112f43}
+.service p{color:#d4e4f0}.service small{color:#79dfc9}
+.arrow{text-align:center;font-size:24px;color:#19776c}
+.arrow span{display:block;font-size:11px;color:#51667b}
+.stack{background:#e5f3f1;padding:13px;border-radius:12px;gap:12px}
+.stack>div{padding:12px 14px;border:none}
+.stack p,.top p,.rail p,footer{font-size:13px}
+.rule{text-align:center;font-weight:600;color:#14695f;font-size:13px;margin:8px 0}
+.rail{margin:14px 0;gap:10px}
+.rail>div{flex:1;align-self:stretch;padding:12px 14px;border-top:3px solid #4ca89a;background:#f6f9fb}
+.rail b{color:#08796d;margin-right:8px}
+footer{border-top:1px solid #dce5eb;padding-top:11px;margin-top:18px;color:#51667b}
+@media(max-width:850px){main{margin:0;padding:20px}.top,.rail,.stack{flex-direction:column}.arrow{transform:none}.tag{display:none}}
+@media print{body{background:white;print-color-adjust:exact;-webkit-print-color-adjust:exact}main{padding:0;margin:0;width:100%;max-width:none}h1{font-size:30px}.diagram{margin:14px 0}.top,.stack,.rail{flex-direction:row}}
+</style></head><body><main>
+<header><small>QuantumVault &nbsp; / &nbsp; Digital forensics research</small><span class="tag">Architecture &nbsp; 01</span></header>
+<h1>Digital evidence and custody architecture</h1>
+<p>One local workstation holds the application, the active investigator’s unlocked keys and the encrypted evidence store.</p>
+<section class="diagram">
+<div class="label">Trusted workstation &nbsp; · &nbsp; Loopback only</div>
+<div class="top">
+<div><small>01 &nbsp; Interface</small><h2>Investigator browser</h2><p>Register exhibits, verify files, review custody, export reports and run timing trials.</p></div>
+<div class="arrow">⇄<span>Local HTTP</span></div>
+<div class="service"><small>02 &nbsp; Trusted service</small><h2>Node.js application</h2><p>Check the session and owner, validate the full history and authorize each action.</p></div>
+<div class="arrow">⇄<span>Transaction</span></div>
+<div><small>03 &nbsp; Persistence</small><h2>SQLite vault</h2><p>Encrypted files, wrapped keys and protected private keys. Metadata and signed events remain readable.</p></div>
+</div>
+<div class="rule">↕ &nbsp; Native cryptography through Node.js and OpenSSL</div>
+<div class="stack">
+<div><small>FIPS 203</small><h3>ML-KEM-768</h3><p>Establish a secret for the custodian. HKDF derives a key to wrap the file key.</p></div>
+<div><small>Content protection</small><h3>AES-256-GCM</h3><p>Encrypt each file with a fresh key. Compare recovered bytes to the signed SHA-256.</p></div>
+<div><small>FIPS 204</small><h3>ML-DSA-65</h3><p>Sign every custody event, including the digest of the previous signed entry.</p></div>
+<div><small>FIPS 205</small><h3>SLH-DSA-SHA2-192f</h3><p>Countersign checkpoints to cover the signed history through that event.</p></div>
+</div></section>
+<h2>Life of one exhibit</h2>
+<div class="rail">
+<div><h3><b>1</b>Intake</h3><p>Alex registers a file and signs its manifest and key envelope digests.</p></div>
+<div><h3><b>2</b>Checkpoint</h3><p>Verify the chain and file, countersign the event and retain its hash separately.</p></div>
+<div><h3><b>3</b>Handoff</h3><p>Confirm Riley’s fingerprint, rewrap the file key and commit the signed transfer.</p></div>
+<div><h3><b>4</b>Review</h3><p>Riley verifies and downloads. A reviewer checks the JSON report against a trusted hash.</p></div>
+</div>
+<footer><div><strong>Benchmark lab</strong> &nbsp; Synthetic workloads measure cryptographic calls and complete custody operations separately.</div><strong>Lab use only</strong></footer>
+</main></body></html>
+

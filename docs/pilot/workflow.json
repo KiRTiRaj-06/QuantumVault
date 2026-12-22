@@ -1,0 +1,844 @@
+{
+  "at": "2026-12-22T04:46:54.176Z",
+  "iterations": 10,
+  "warmup": 2,
+  "units": "ms except byte fields",
+  "system": {
+    "os": "win32 10.0.26300 x64",
+    "cpu": "13th Gen Intel(R) Core(TM) i5-13450HX",
+    "node": "v24.22.1",
+    "openssl": "3.5.9"
+  },
+  "results": [
+    {
+      "bytes": 1024,
+      "mode": "verify",
+      "intake": {
+        "median": 1.1988500000000002,
+        "p95": 1.8366
+      },
+      "review": {
+        "median": 1.4003,
+        "p95": 1.8143
+      },
+      "handoff": {
+        "median": 1.9866,
+        "p95": 2.6318
+      },
+      "download": {
+        "median": 2.1953,
+        "p95": 2.7151
+      },
+      "total": {
+        "median": 6.70005,
+        "p95": 8.0249
+      },
+      "overheadBytes": {
+        "median": 22166,
+        "p95": 22166
+      }
+    },
+    {
+      "bytes": 1024,
+      "mode": "checkpoint",
+      "intake": {
+        "median": 1.0582,
+        "p95": 1.346
+      },
+      "review": {
+        "median": 26.7768,
+        "p95": 27.674
+      },
+      "handoff": {
+        "median": 4.9609,
+        "p95": 5.7584
+      },
+      "download": {
+        "median": 5.5409500000000005,
+        "p95": 6.9005
+      },
+      "total": {
+        "median": 38.2565,
+        "p95": 39.7284
+      },
+      "overheadBytes": {
+        "median": 69732,
+        "p95": 69732
+      }
+    },
+    {
+      "bytes": 1048576,
+      "mode": "verify",
+      "intake": {
+        "median": 3.3424500000000004,
+        "p95": 5.0236
+      },
+      "review": {
+        "median": 4.69075,
+        "p95": 5.0648
+      },
+      "handoff": {
+        "median": 5.18825,
+        "p95": 6.1297
+      },
+      "download": {
+        "median": 5.38035,
+        "p95": 6.3204
+      },
+      "total": {
+        "median": 18.756700000000002,
+        "p95": 21.031100000000002
+      },
+      "overheadBytes": {
+        "median": 22169,
+        "p95": 22169
+      }
+    },
+    {
+      "bytes": 1048576,
+      "mode": "checkpoint",
+      "intake": {
+        "median": 3.3277,
+        "p95": 3.935
+      },
+      "review": {
+        "median": 30.1441,
+        "p95": 33.3798
+      },
+      "handoff": {
+        "median": 8.506499999999999,
+        "p95": 9.8783
+      },
+      "download": {
+        "median": 9.082049999999999,
+        "p95": 10.8438
+      },
+      "total": {
+        "median": 51.4483,
+        "p95": 54.071200000000005
+      },
+      "overheadBytes": {
+        "median": 69735,
+        "p95": 69735
+      }
+    },
+    {
+      "bytes": 10485760,
+      "mode": "verify",
+      "intake": {
+        "median": 23.937350000000002,
+        "p95": 25.6304
+      },
+      "review": {
+        "median": 32.8982,
+        "p95": 35.469
+      },
+      "handoff": {
+        "median": 32.52245,
+        "p95": 38.4556
+      },
+      "download": {
+        "median": 33.762699999999995,
+        "p95": 36.8308
+      },
+      "total": {
+        "median": 123.47989999999999,
+        "p95": 132.4846
+      },
+      "overheadBytes": {
+        "median": 22170,
+        "p95": 22170
+      }
+    },
+    {
+      "bytes": 10485760,
+      "mode": "checkpoint",
+      "intake": {
+        "median": 24.0497,
+        "p95": 26.6874
+      },
+      "review": {
+        "median": 57.4861,
+        "p95": 62.5496
+      },
+      "handoff": {
+        "median": 36.0874,
+        "p95": 38.7855
+      },
+      "download": {
+        "median": 36.81445,
+        "p95": 39.7612
+      },
+      "total": {
+        "median": 154.713,
+        "p95": 162.1293
+      },
+      "overheadBytes": {
+        "median": 69736,
+        "p95": 69736
+      }
+    }
+  ],
+  "samples": [
+    {
+      "trial": 1,
+      "bytes": 1048576,
+      "mode": "verify",
+      "intake": 3.8171,
+      "review": 4.731,
+      "handoff": 6.1297,
+      "download": 5.487,
+      "total": 20.1648,
+      "overheadBytes": 22169
+    },
+    {
+      "trial": 1,
+      "bytes": 1048576,
+      "mode": "checkpoint",
+      "intake": 3.5778,
+      "review": 31.2232,
+      "handoff": 8.5316,
+      "download": 9.1709,
+      "total": 52.5035,
+      "overheadBytes": 69735
+    },
+    {
+      "trial": 1,
+      "bytes": 10485760,
+      "mode": "verify",
+      "intake": 25.6304,
+      "review": 33.748,
+      "handoff": 32.0182,
+      "download": 33.69,
+      "total": 125.0866,
+      "overheadBytes": 22170
+    },
+    {
+      "trial": 1,
+      "bytes": 10485760,
+      "mode": "checkpoint",
+      "intake": 23.7054,
+      "review": 55.9241,
+      "handoff": 36.3679,
+      "download": 35.7224,
+      "total": 151.7198,
+      "overheadBytes": 69736
+    },
+    {
+      "trial": 1,
+      "bytes": 1024,
+      "mode": "verify",
+      "intake": 1.8366,
+      "review": 1.6922,
+      "handoff": 1.5057,
+      "download": 2.0646,
+      "total": 7.0991,
+      "overheadBytes": 22166
+    },
+    {
+      "trial": 1,
+      "bytes": 1024,
+      "mode": "checkpoint",
+      "intake": 0.6098,
+      "review": 27.6539,
+      "handoff": 5.0528,
+      "download": 5.6843,
+      "total": 39.0008,
+      "overheadBytes": 69732
+    },
+    {
+      "trial": 2,
+      "bytes": 10485760,
+      "mode": "checkpoint",
+      "intake": 24.0745,
+      "review": 58.5534,
+      "handoff": 34.4062,
+      "download": 36.4046,
+      "total": 153.4387,
+      "overheadBytes": 69736
+    },
+    {
+      "trial": 2,
+      "bytes": 10485760,
+      "mode": "verify",
+      "intake": 25.0614,
+      "review": 30.6544,
+      "handoff": 34.2936,
+      "download": 31.4733,
+      "total": 121.4827,
+      "overheadBytes": 22170
+    },
+    {
+      "trial": 2,
+      "bytes": 1024,
+      "mode": "checkpoint",
+      "intake": 1.216,
+      "review": 26.3196,
+      "handoff": 5.1204,
+      "download": 5.1282,
+      "total": 37.784200000000006,
+      "overheadBytes": 69732
+    },
+    {
+      "trial": 2,
+      "bytes": 1024,
+      "mode": "verify",
+      "intake": 1.2865,
+      "review": 1.3356,
+      "handoff": 1.6507,
+      "download": 2.0931,
+      "total": 6.3659,
+      "overheadBytes": 22166
+    },
+    {
+      "trial": 2,
+      "bytes": 1048576,
+      "mode": "checkpoint",
+      "intake": 2.8512,
+      "review": 29.5378,
+      "handoff": 9.3249,
+      "download": 8.0708,
+      "total": 49.7847,
+      "overheadBytes": 69735
+    },
+    {
+      "trial": 2,
+      "bytes": 1048576,
+      "mode": "verify",
+      "intake": 5.0236,
+      "review": 4.6816,
+      "handoff": 5.0055,
+      "download": 6.3204,
+      "total": 21.031100000000002,
+      "overheadBytes": 22169
+    },
+    {
+      "trial": 3,
+      "bytes": 1024,
+      "mode": "verify",
+      "intake": 1.3847,
+      "review": 1.372,
+      "handoff": 2.6318,
+      "download": 2.6364,
+      "total": 8.0249,
+      "overheadBytes": 22166
+    },
+    {
+      "trial": 3,
+      "bytes": 1024,
+      "mode": "checkpoint",
+      "intake": 1.0556,
+      "review": 26.0989,
+      "handoff": 4.9735,
+      "download": 5.0273,
+      "total": 37.1553,
+      "overheadBytes": 69732
+    },
+    {
+      "trial": 3,
+      "bytes": 1048576,
+      "mode": "verify",
+      "intake": 3.0911,
+      "review": 5.0139,
+      "handoff": 5.109,
+      "download": 5.0188,
+      "total": 18.2328,
+      "overheadBytes": 22169
+    },
+    {
+      "trial": 3,
+      "bytes": 1048576,
+      "mode": "checkpoint",
+      "intake": 3.3142,
+      "review": 29.6873,
+      "handoff": 8.738,
+      "download": 10.1216,
+      "total": 51.8611,
+      "overheadBytes": 69735
+    },
+    {
+      "trial": 3,
+      "bytes": 10485760,
+      "mode": "verify",
+      "intake": 24.9211,
+      "review": 33.4689,
+      "handoff": 32.539,
+      "download": 33.0503,
+      "total": 123.9793,
+      "overheadBytes": 22170
+    },
+    {
+      "trial": 3,
+      "bytes": 10485760,
+      "mode": "checkpoint",
+      "intake": 24.1573,
+      "review": 57.3086,
+      "handoff": 36.5063,
+      "download": 36.2981,
+      "total": 154.27030000000002,
+      "overheadBytes": 69736
+    },
+    {
+      "trial": 4,
+      "bytes": 1048576,
+      "mode": "checkpoint",
+      "intake": 3.4419,
+      "review": 30.8477,
+      "handoff": 9.2256,
+      "download": 8.6759,
+      "total": 52.1911,
+      "overheadBytes": 69735
+    },
+    {
+      "trial": 4,
+      "bytes": 1048576,
+      "mode": "verify",
+      "intake": 3.4447,
+      "review": 4.5273,
+      "handoff": 5.9925,
+      "download": 6.0405,
+      "total": 20.005000000000003,
+      "overheadBytes": 22169
+    },
+    {
+      "trial": 4,
+      "bytes": 10485760,
+      "mode": "checkpoint",
+      "intake": 24.0249,
+      "review": 62.5496,
+      "handoff": 35.7936,
+      "download": 39.7612,
+      "total": 162.1293,
+      "overheadBytes": 69736
+    },
+    {
+      "trial": 4,
+      "bytes": 10485760,
+      "mode": "verify",
+      "intake": 24.634,
+      "review": 31.7175,
+      "handoff": 38.4556,
+      "download": 36.4174,
+      "total": 131.22449999999998,
+      "overheadBytes": 22170
+    },
+    {
+      "trial": 4,
+      "bytes": 1024,
+      "mode": "checkpoint",
+      "intake": 1.0608,
+      "review": 27.674,
+      "handoff": 4.8737,
+      "download": 6.1199,
+      "total": 39.7284,
+      "overheadBytes": 69732
+    },
+    {
+      "trial": 4,
+      "bytes": 1024,
+      "mode": "verify",
+      "intake": 0.7814,
+      "review": 1.4286,
+      "handoff": 2.1823,
+      "download": 2.0533,
+      "total": 6.445600000000001,
+      "overheadBytes": 22166
+    },
+    {
+      "trial": 5,
+      "bytes": 10485760,
+      "mode": "verify",
+      "intake": 23.8505,
+      "review": 32.3287,
+      "handoff": 31.247,
+      "download": 33.3236,
+      "total": 120.7498,
+      "overheadBytes": 22170
+    },
+    {
+      "trial": 5,
+      "bytes": 10485760,
+      "mode": "checkpoint",
+      "intake": 24.8376,
+      "review": 56.0302,
+      "handoff": 38.1128,
+      "download": 37.7385,
+      "total": 156.71910000000003,
+      "overheadBytes": 69736
+    },
+    {
+      "trial": 5,
+      "bytes": 1024,
+      "mode": "verify",
+      "intake": 1.3086,
+      "review": 1.7254,
+      "handoff": 1.6044,
+      "download": 2.0578,
+      "total": 6.696199999999999,
+      "overheadBytes": 22166
+    },
+    {
+      "trial": 5,
+      "bytes": 1024,
+      "mode": "checkpoint",
+      "intake": 0.5417,
+      "review": 26.3056,
+      "handoff": 4.5906,
+      "download": 5.9637,
+      "total": 37.4016,
+      "overheadBytes": 69732
+    },
+    {
+      "trial": 5,
+      "bytes": 1048576,
+      "mode": "verify",
+      "intake": 3.1901,
+      "review": 4.4568,
+      "handoff": 5.2675,
+      "download": 5.1107,
+      "total": 18.025100000000002,
+      "overheadBytes": 22169
+    },
+    {
+      "trial": 5,
+      "bytes": 1048576,
+      "mode": "checkpoint",
+      "intake": 2.9312,
+      "review": 30.1172,
+      "handoff": 8.4777,
+      "download": 9.3736,
+      "total": 50.899699999999996,
+      "overheadBytes": 69735
+    },
+    {
+      "trial": 6,
+      "bytes": 1024,
+      "mode": "checkpoint",
+      "intake": 1.346,
+      "review": 27.4646,
+      "handoff": 4.585,
+      "download": 4.6475,
+      "total": 38.0431,
+      "overheadBytes": 69732
+    },
+    {
+      "trial": 6,
+      "bytes": 1024,
+      "mode": "verify",
+      "intake": 0.485,
+      "review": 1.1087,
+      "handoff": 2.3037,
+      "download": 2.5624,
+      "total": 6.4597999999999995,
+      "overheadBytes": 22166
+    },
+    {
+      "trial": 6,
+      "bytes": 1048576,
+      "mode": "checkpoint",
+      "intake": 3.4303,
+      "review": 30.4537,
+      "handoff": 8.4814,
+      "download": 8.6701,
+      "total": 51.0355,
+      "overheadBytes": 69735
+    },
+    {
+      "trial": 6,
+      "bytes": 1048576,
+      "mode": "verify",
+      "intake": 3.0599,
+      "review": 4.8899,
+      "handoff": 4.9261,
+      "download": 5.7814,
+      "total": 18.6573,
+      "overheadBytes": 22169
+    },
+    {
+      "trial": 6,
+      "bytes": 10485760,
+      "mode": "checkpoint",
+      "intake": 23.1575,
+      "review": 58.8712,
+      "handoff": 35.8069,
+      "download": 37.5698,
+      "total": 155.4054,
+      "overheadBytes": 69736
+    },
+    {
+      "trial": 6,
+      "bytes": 10485760,
+      "mode": "verify",
+      "intake": 23.2512,
+      "review": 32.1783,
+      "handoff": 30.9542,
+      "download": 32.9396,
+      "total": 119.3233,
+      "overheadBytes": 22170
+    },
+    {
+      "trial": 7,
+      "bytes": 1048576,
+      "mode": "verify",
+      "intake": 3.4459,
+      "review": 4.5914,
+      "handoff": 5.6874,
+      "download": 5.1314,
+      "total": 18.8561,
+      "overheadBytes": 22169
+    },
+    {
+      "trial": 7,
+      "bytes": 1048576,
+      "mode": "checkpoint",
+      "intake": 3.0426,
+      "review": 29.8999,
+      "handoff": 8.0964,
+      "download": 9.2034,
+      "total": 50.2423,
+      "overheadBytes": 69735
+    },
+    {
+      "trial": 7,
+      "bytes": 10485760,
+      "mode": "verify",
+      "intake": 23.1307,
+      "review": 33.4677,
+      "handoff": 32.5059,
+      "download": 33.8762,
+      "total": 122.98049999999999,
+      "overheadBytes": 22170
+    },
+    {
+      "trial": 7,
+      "bytes": 10485760,
+      "mode": "checkpoint",
+      "intake": 23.6621,
+      "review": 57.6528,
+      "handoff": 35.1756,
+      "download": 35.9088,
+      "total": 152.39929999999998,
+      "overheadBytes": 69736
+    },
+    {
+      "trial": 7,
+      "bytes": 1024,
+      "mode": "verify",
+      "intake": 1.1122,
+      "review": 1.1403,
+      "handoff": 2.2881,
+      "download": 2.7151,
+      "total": 7.255700000000001,
+      "overheadBytes": 22166
+    },
+    {
+      "trial": 7,
+      "bytes": 1024,
+      "mode": "checkpoint",
+      "intake": 1.1173,
+      "review": 26.702,
+      "handoff": 5.3426,
+      "download": 5.3976,
+      "total": 38.5595,
+      "overheadBytes": 69732
+    },
+    {
+      "trial": 8,
+      "bytes": 10485760,
+      "mode": "checkpoint",
+      "intake": 24.2699,
+      "review": 58.8981,
+      "handoff": 34.9854,
+      "download": 36.8003,
+      "total": 154.9537,
+      "overheadBytes": 69736
+    },
+    {
+      "trial": 8,
+      "bytes": 10485760,
+      "mode": "verify",
+      "intake": 24.0242,
+      "review": 30.7868,
+      "handoff": 33.8114,
+      "download": 33.8354,
+      "total": 122.45779999999999,
+      "overheadBytes": 22170
+    },
+    {
+      "trial": 8,
+      "bytes": 1024,
+      "mode": "checkpoint",
+      "intake": 0.9091,
+      "review": 26.6121,
+      "handoff": 4.9483,
+      "download": 5.9187,
+      "total": 38.3882,
+      "overheadBytes": 69732
+    },
+    {
+      "trial": 8,
+      "bytes": 1024,
+      "mode": "verify",
+      "intake": 1.2855,
+      "review": 1.4913,
+      "handoff": 1.582,
+      "download": 2.3451,
+      "total": 6.703900000000001,
+      "overheadBytes": 22166
+    },
+    {
+      "trial": 8,
+      "bytes": 1048576,
+      "mode": "checkpoint",
+      "intake": 3.935,
+      "review": 30.171,
+      "handoff": 8.0763,
+      "download": 8.4239,
+      "total": 50.6062,
+      "overheadBytes": 69735
+    },
+    {
+      "trial": 8,
+      "bytes": 1048576,
+      "mode": "verify",
+      "intake": 3.2402,
+      "review": 4.5189,
+      "handoff": 5.0623,
+      "download": 5.4395,
+      "total": 18.2609,
+      "overheadBytes": 22169
+    },
+    {
+      "trial": 9,
+      "bytes": 1024,
+      "mode": "verify",
+      "intake": 0.5641,
+      "review": 1.0439,
+      "handoff": 1.9556,
+      "download": 2.1059,
+      "total": 5.6695,
+      "overheadBytes": 22166
+    },
+    {
+      "trial": 9,
+      "bytes": 1024,
+      "mode": "checkpoint",
+      "intake": 0.4983,
+      "review": 26.8516,
+      "handoff": 5.7584,
+      "download": 5.0165,
+      "total": 38.1248,
+      "overheadBytes": 69732
+    },
+    {
+      "trial": 9,
+      "bytes": 1048576,
+      "mode": "verify",
+      "intake": 2.9459,
+      "review": 5.0648,
+      "handoff": 4.9045,
+      "download": 5.1042,
+      "total": 18.019399999999997,
+      "overheadBytes": 22169
+    },
+    {
+      "trial": 9,
+      "bytes": 1048576,
+      "mode": "checkpoint",
+      "intake": 3.3412,
+      "review": 30.0079,
+      "handoff": 9.8783,
+      "download": 10.8438,
+      "total": 54.071200000000005,
+      "overheadBytes": 69735
+    },
+    {
+      "trial": 9,
+      "bytes": 10485760,
+      "mode": "verify",
+      "intake": 23.2086,
+      "review": 34.1072,
+      "handoff": 32.2546,
+      "download": 34.7802,
+      "total": 124.35060000000001,
+      "overheadBytes": 22170
+    },
+    {
+      "trial": 9,
+      "bytes": 10485760,
+      "mode": "checkpoint",
+      "intake": 23.2865,
+      "review": 57.2363,
+      "handoff": 37.1209,
+      "download": 36.8286,
+      "total": 154.4723,
+      "overheadBytes": 69736
+    },
+    {
+      "trial": 10,
+      "bytes": 1048576,
+      "mode": "checkpoint",
+      "intake": 3.1653,
+      "review": 33.3798,
+      "handoff": 8.4047,
+      "download": 8.9932,
+      "total": 53.943000000000005,
+      "overheadBytes": 69735
+    },
+    {
+      "trial": 10,
+      "bytes": 1048576,
+      "mode": "verify",
+      "intake": 3.5074,
+      "review": 4.6999,
+      "handoff": 5.4603,
+      "download": 5.3212,
+      "total": 18.9888,
+      "overheadBytes": 22169
+    },
+    {
+      "trial": 10,
+      "bytes": 10485760,
+      "mode": "checkpoint",
+      "intake": 26.6874,
+      "review": 57.3194,
+      "handoff": 38.7855,
+      "download": 38.4095,
+      "total": 161.2018,
+      "overheadBytes": 69736
+    },
+    {
+      "trial": 10,
+      "bytes": 10485760,
+      "mode": "verify",
+      "intake": 23.453,
+      "review": 35.469,
+      "handoff": 36.7318,
+      "download": 36.8308,
+      "total": 132.4846,
+      "overheadBytes": 22170
+    },
+    {
+      "trial": 10,
+      "bytes": 1024,
+      "mode": "checkpoint",
+      "intake": 1.0905,
+      "review": 26.9146,
+      "handoff": 4.6841,
+      "download": 6.9005,
+      "total": 39.5897,
+      "overheadBytes": 69732
+    },
+    {
+      "trial": 10,
+      "bytes": 1024,
+      "mode": "verify",
+      "intake": 1.0936,
+      "review": 1.8143,
+      "handoff": 2.0176,
+      "download": 2.2847,
+      "total": 7.2101999999999995,
+      "overheadBytes": 22166
+    }
+  ]
+}
