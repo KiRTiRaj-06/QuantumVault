@@ -1,3 +1,5 @@
+import {authority,timestamp,verifiedStamps} from './time.mjs';
+import {pdf} from './pdf.mjs';
 import { createServer } from 'node:http';
 import { randomBytes } from 'node:crypto';
 import { readFileSync,mkdirSync } from 'node:fs';
@@ -41,13 +43,13 @@ async function read(req,max){
   return Buffer.concat(chunks);
 }
 let busy=false;
-async function run(count){
-  check([5,20,100].includes(count),'Invalid iteration count');
+async function run(count,study=false){
+  check((study?[2,10]:[5,20,100]).includes(count),'Invalid iteration count');
   check(!busy,'Benchmark already running.',409);
   busy=true;
   try {
     return await new Promise((resolve,reject)=>{
-      const worker=new Worker(local('bench.mjs'),{workerData:count});
+      const worker=new Worker(local(study?'study.mjs':'bench.mjs'),{workerData:count});
       worker.once('message',resolve);
       worker.once('error',reject);
     });
@@ -90,19 +92,58 @@ createServer(async(req,res)=>{
     if(!s || s.until<=Date.now()){close(token);check(false,'Unlock your workspace to continue.',401);}
     s.until=Date.now()+900000;
     const {vault,actor,actors}=s;
-    if(path==='/api/state') return json({name:actor.name,demo:!!actors,directory:vault.directory(),items:vault.list(actor)});
+    const role=vault.authority(actor);
+    if(path==='/api/state'){
+      const {label,mode}=authority(!!actors);
+      const directory=vault.directory().map(user=>{
+        if(role==='investigator' && !actors)delete user.holdings;
+        return user;
+      });
+      return json({name:actor.name,role,demo:!!actors,directory,items:vault.list(actor),
+        decisions:vault.decisions(actor),clock:{mode,label}});
+    }
     check(req.headers['x-actor']===actor.name,'Workspace changed. Refresh this page.',409);
     if(path==='/api/switch' && actors){
-      s.actor=actors.find(a=>a!==actor);
+      const selected=actors.find(a=>body.name?a.name===body.name:a!==actor && a.name!=='admin.casey' && a.name!=='audit.jordan');
+      check(selected,'Unavailable demo identity.');
+      vault.authority(selected);
+      s.actor=selected;
       return json({});
     }
+    if(path==='/api/manage') return json(vault.manage(actor,body));
+    if(path==='/api/rotate'){
+      const next=vault.rotate(actor,body.password,!!actors);
+      if(actors)actors[actors.indexOf(actor)]=next;
+      s.actor=next;
+      return json({ok:true});
+    }
+    if(path==='/api/study')return json(await run(body.rounds,true));
+    if(path==='/api/pilot')return send('application/json',readFileSync(local('../docs/pilot/history.json')));
     if(upload) return json(vault.intake(actor,body,bytes));
     if(path==='/api/benchmark') return json(await run(body.iterations));
-    const match=path.match(/^\/api\/items\/([a-f0-9-]{36})\/(verify|download|transfer|checkpoint|report)$/);
+    const match=path.match(/^\/api\/items\/([a-f0-9-]{36})\/(verify|download|transfer|checkpoint|report|pdf|stamp|audit)$/);
     check(match,'Unknown route.',404);
-    const result=vault.act(actor,match[1],match[2],body);
+    const [,id,action]=match;
+    if(['stamp','pdf','audit'].includes(action)){
+      const config=authority(!!actors);
+      const report=vault.act(actor,id,'report');
+      if(action==='stamp'){
+        vault.authority(actor,['investigator']);
+        check(body.head===report.head,'The exhibit changed. Refresh before timestamping.',409);
+        check(!report.stamps.some(r=>r.head===report.head),'A receipt already exists for this event.',409);
+        const {receipt,details}=await timestamp(report,config);
+        check(sessions.get(token)===s && s.actor===actor && s.until>Date.now(),'Session changed.',401);
+        vault.recordStamp(actor,id,report.head,receipt);
+        return json(details);
+      }
+      const verified=verifiedStamps(report,config);
+      if(action==='audit')return json({head:report.head,verified});
+      // The UI saves fetched bytes with the exhibit ID as the filename.
+      return send('application/pdf',pdf(report,actor.name,role,verified));
+    }
+    const result=vault.act(actor,id,action,body);
     if(match[2]==='download'){
-      res.setHeader('Content-Disposition','attachment; filename="evidence.bin"');
+      // Always return an opaque buffer. The UI creates a local download.
       return send('application/octet-stream',result);
     }
     json(result);

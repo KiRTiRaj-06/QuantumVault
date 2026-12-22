@@ -6,6 +6,7 @@ QuantumVault is a single-workstation application. The browser is a local interfa
 
 ```mermaid
 flowchart LR
+  X[Configured external time authority]
   I[Investigator] --> UI[Local browser]
   subgraph PC[Trusted workstation]
     UI -->|Loopback HTTP| API[Session and request checks]
@@ -14,6 +15,11 @@ flowchart LR
     V -->|Atomic writes| DB[(SQLite)]
     API -->|Trial count only| W[Benchmark worker]
     W --> C
+    API --> ROL[Role and key status checks]
+    V --> P[ReportLab PDF renderer]
+    V --> T[OpenSSL timestamp verification]
+    T --> L[Local lab issuer]
+    T -->|Optional HTTPS digest request| X
     V -->|Signed report| R[JSON export]
     R --> CLI[Offline verifier]
     PIN[Separately retained event hash] --> CLI
@@ -73,7 +79,7 @@ erDiagram
   EVENT ||--o| CHECKPOINT : includes
 ```
 
-Only **investigators** and **evidence** are physical tables. The remaining entities are nested JSON. The schema lives in the Vault constructor.
+The physical tables are **investigators**, **evidence**, **historical** for retired public keys, **decisions** for administrative history and **stamps** for RFC 3161 receipts. Manifest, envelope and events are nested JSON. The schema lives in the Vault constructor.
 
 | Object | Fields and invariants |
 | --- | --- |
@@ -82,12 +88,12 @@ Only **investigators** and **evidence** are physical tables. The remaining entit
 | meta | id, caseId, filename, original byte size and plaintext sha256 |
 | envelope | id, recipient name, public bundle fingerprint, KEM ciphertext and encrypted file key |
 | record | meta, SHA-256 blobHash, current envelope and ordered events |
-| event | body, ML-DSA signature and optional SLH-DSA seal. Sequence starts at one. |
-| session | In-memory actor and private keys, vault handle and expiration. Demo includes both temporary actors. |
+| event | body, ML-DSA signature and optional SLH-DSA seal or successor signature. Sequence starts at one. |
+| session | In-memory actor and private keys, vault handle and expiration. Demo includes four temporary actors. |
 
 ## Storage invariants
 
-- Only an owner-scoped query can fetch the exhibit for an operation. A transfer signs the new recipient and envelope digest. The original encrypted file stays unchanged.
+- Only the owning investigator can unwrap the file. Auditors can check signed history, envelope and encrypted blob digests. Administrators manage accounts without reading exhibits. A transfer signs the new recipient and envelope digest. The original encrypted file stays unchanged.
 - SQLite `BEGIN IMMEDIATE` serializes changes. The active owner and all dependencies are checked inside the transaction. Failed validation rolls back the operation.
 - A checkpoint authenticates the history through that event. Later events have their own signatures and can receive another checkpoint.
 - List and timeline views display stored metadata. Use **Verify integrity** to authenticate content and history. Every download, transfer, report and checkpoint also checks them.

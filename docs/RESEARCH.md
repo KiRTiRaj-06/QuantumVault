@@ -62,3 +62,26 @@ The checkpoint condition added 47,566 serialized bytes for each file size in thi
 - Preserve all runs and flag failures. Publish the number of failed or excluded runs with reasons. Repeat after controlled restarts to assess warm caches and runtime variability.
 - Extend the fixed workflow to 4, 16 and 64 events with checkpoint intervals of 1, 4 and 16 events. Compare marginal storage and final verification cost. This extension remains future work.
 - Keep primitive timing, in-memory workflow timing and any future disk-backed browser latency in separate tables. Fixed operation order, CPU scheduling, garbage collection and thermal changes can affect the pilot. No results here measure power, network performance or the hardness of cryptographic problems.
+
+## Phase 2 history experiment
+
+The [saved dataset](pilot/history.json) contains 120 measured histories from this workstation. Open **Research charts** to switch the payload, endpoint and summary statistic. The full run uses 10 paired rounds for each size and history length, plus a discarded warm-up. For a standalone replication use the command below.
+
+```powershell
+node src/study.mjs 10 > results/history-01.json
+```
+
+Each history includes the signed intake. The baseline adds routine verifications. The checkpoint condition replaces every fourth event with a dual-signed checkpoint. Paired conditions use identical input bytes and alternate execution order. Every history ends with a byte comparison outside the measured section. The browser quick run uses two rounds, a single 1 KiB payload and lengths of 4, 8 and 12.
+
+| Payload | Events | Median report verification, routine | Median report verification, checkpoints |
+| --- | ---: | ---: | ---: |
+| 1 KiB | 4 | 1.82 ms | 3.95 ms |
+| 1 KiB | 12 | 4.70 ms | 10.93 ms |
+| 1 KiB | 24 | 9.04 ms | 21.56 ms |
+| 1 MiB | 4 | 4.76 ms | 6.82 ms |
+| 1 MiB | 12 | 7.57 ms | 14.16 ms |
+| 1 MiB | 24 | 12.05 ms | 24.70 ms |
+
+The build measurement includes all history creation up to the target length. Report verification measures the owner-side report operation, including signature validation, content decryption and digest checks. It excludes network, PDF rendering, external timestamping and JSON serialization to the browser. Storage counts record and encrypted blob bytes less the original payload. The average of the two middle observations defines the even-sample median. The nearest-rank p95 for ten trials is the maximum, so repeat with more rounds before estimating tail latency.
+
+This is a single-machine exploratory result. It covers two checkpoint policies and histories up to 24 events. Longer histories, repeated independent sessions and other hardware profiles remain follow-up work.

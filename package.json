@@ -1,13 +1,15 @@
 {
   "name": "quantumvault",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Post-quantum digital evidence management and benchmarking framework",
   "scripts": {
     "test": "node --test tests/*.test.mjs",
     "start": "node src/server.mjs",
     "bench": "node src/bench.mjs",
     "e2e": "playwright test",
-    "workflow": "node src/workflow.mjs"
+    "workflow": "node src/workflow.mjs",
+    "study": "node src/study.mjs",
+    "bootstrap": "node src/bootstrap.mjs"
   },
   "type": "module",
   "dependencies": {

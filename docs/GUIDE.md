@@ -47,3 +47,7 @@ Sign out, stop the process with Ctrl+C and copy the entire `data` folder to prot
 | Invalid passphrase | Verify investigator ID and password. There is no recovery bypass. |
 | Integrity failure | Stop modifying the record. Preserve a copy and compare against an independently retained report and head. |
 | Demo reset | Sign-out, timeout and server restart clear the in-memory demo. Use a local account for persistence. |
+
+## Phase 2
+
+See the [access, timestamp and reporting guide](PHASE2.md) for the four demo identities, enrollment of the first administrator, irreversible revocation, the report verifier and the history experiment.

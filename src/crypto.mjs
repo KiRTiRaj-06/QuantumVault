@@ -82,7 +82,7 @@ export function unwrap({box,...binding},identity) {
   finally { key.fill(0); shared.fill(0); }
 }
 
-export function append(record,actor,action,note='') {
+export function append(record,actor,action,note='',successor) {
   const {meta,blobHash,events,envelope}=record;
   const body={
     id:meta.id, manifest:digest(meta), blobHash, sequence:events.length+1,
@@ -92,6 +92,7 @@ export function append(record,actor,action,note='') {
   };
   const entry={body, signature:b64(sign(null,context('event',body),actor.privateKeys.sign))};
   if (action==='checkpoint') entry.seal=b64(sign(null,context('checkpoint',entry),actor.privateKeys.seal));
+  if (action==='rotate') entry.accept=b64(sign(null,context('rotation',entry),successor.privateKeys.sign));
   events.push(entry);
 }
 
@@ -102,14 +103,15 @@ export function validate({meta,blobHash,events},lookup) {
   const manifest=digest(meta);
   for (const [index,entry] of events.entries()) {
     const {body:b,signature,seal}=entry;
-    const keys=lookup(b.actor);
+    const keys=lookup(b.actor,b.signer);
     requireValid(b.sequence===index+1 && b.id===meta.id && b.manifest===manifest && b.blobHash===blobHash);
     requireValid(b.previous===(prior ? digest(prior) : null) && b.signer===digest(keys));
-    requireValid(b.recipient===digest(lookup(b.owner)));
+    requireValid(b.recipient===digest(lookup(b.owner,b.recipient)));
     if (!prior) requireValid(b.action==='intake' && b.actor===b.owner);
     else {
       requireValid(b.actor===prior.body.owner && b.signer===prior.body.recipient);
       if (b.action==='transfer') requireValid(b.owner!==b.actor);
+      else if (b.action==='rotate') requireValid(b.owner===b.actor && b.signer!==b.recipient && b.wrapped!==prior.body.wrapped);
       else requireValid(['verify','download','checkpoint'].includes(b.action) &&
         b.owner===b.actor && b.wrapped===prior.body.wrapped);
     }
@@ -117,7 +119,13 @@ export function validate({meta,blobHash,events},lookup) {
     if (b.action==='checkpoint') {
       requireValid(verify(null,context('checkpoint',{body:b,signature}),readPublic(keys,'seal'),decode(seal)));
     } else requireValid(seal===undefined);
-    requireValid(digest(entry)===digest(seal ? {body:b,signature,seal} : {body:b,signature}));
+    const expected={body:b,signature};
+    if (seal) expected.seal=seal;
+    if (b.action==='rotate') {
+      requireValid(verify(null,context('rotation',expected),readPublic(lookup(b.owner,b.recipient),'sign'),decode(entry.accept)));
+      expected.accept=entry.accept;
+    }
+    requireValid(digest(entry)===digest(expected));
     prior=entry;
   }
   return digest(prior);

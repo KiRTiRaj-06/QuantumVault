@@ -9,8 +9,8 @@ Send a JSON object, up to 8192 bytes, unless otherwise specified. An empty reque
 | `register` | name, password | Creates three key pairs and a session |
 | `login` | name, password | Unlocks identity and starts a session |
 | `demo` | Empty | Creates disposable isolated vault and session |
-| `switch` | Empty | Changes active demo actor only |
-| `state` | Empty | name, demo flag, directory and current owner's summaries |
+| `switch` | Optional name | Changes active demo actor only |
+| `state` | Empty | name, role, demo flag, directory, clock mode, decisions and role-filtered evidence summaries |
 | `logout` | Empty | Ends session and closes demo database if applicable |
 | `intake` | Binary bytes and `X-Meta` header | New item summary |
 | `items/{id}/verify` | Empty | Updated summary after successful verification |
@@ -18,6 +18,13 @@ Send a JSON object, up to 8192 bytes, unless otherwise specified. An empty reque
 | `items/{id}/transfer` | to, fingerprint, note | Updated summary after new owner is committed |
 | `items/{id}/download` | Empty | Original bytes as application/octet-stream |
 | `items/{id}/report` | Empty | Portable JSON with format, meta, blobHash, events, directory and head |
+| `rotate` | Current password, omitted in demo | Replaces own keys and rewraps holdings atomically |
+| `manage` | name, role, reason, fingerprint | Administrator changes another role or permanently revokes using role `revoke` |
+| `items/{id}/pdf` | Empty | PDF of verified report with role-specific scope |
+| `items/{id}/audit` | Empty | Verified chain head and receipt details |
+| `items/{id}/stamp` | head | Requests and stores a verified timestamp receipt |
+| `study` | rounds of 2 or 10 | Short or full synthetic history experiment |
+| `pilot` | Empty | Stored 120-history dataset |
 | `benchmark` | iterations of 5, 20 or 100 | Timing data, summary rows, environment and trial counts |
 
 Intake sends the file directly as the body. `X-Meta` contains the percent-encoded JSON representation of these fields.
@@ -40,5 +47,6 @@ Summaries contain manifest fields, the latest event hash and unsigned projection
 | 413 | Request exceeds body limit |
 | 422 | Custody, cryptographic or storage validation failed |
 | 500 | Unhandled local service error |
+| 503 | Local PDF renderer unavailable |
 
 Errors contain a JSON `error` string. Avoid automatic retries of state-changing requests. If a response is lost, refresh and inspect history before issuing a new operation.

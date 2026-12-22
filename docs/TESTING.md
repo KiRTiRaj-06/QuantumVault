@@ -30,3 +30,12 @@ The automated scenario opens a demo, registers a file, verifies it, signs a chec
 ## Remaining validation
 
 The automated suite checks functional behavior. Independent implementation interoperability, NIST vector testing, external signature timestamps, long-history scaling, concurrency, recovery under interrupted writes and third-party security review are outstanding. A passing test suite alone cannot qualify the prototype for operational evidence.
+
+## Phase 2 checks
+
+- The migration fixture opens the original two-table schema with a signed checkpoint, validates the original head and recovers the same file.
+- Role tests separate administrator, auditor and owner rights and refuse unauthorised recipients.
+- Rotation tests cover two successive changes, historical verification, successor signature validation, stale sessions and rollback on a damaged second exhibit.
+- Revocation tests cover existing and new sessions, frozen holdings and historical verification.
+- An isolated test authority signs an RFC 3161 token. The tests reject a mismatched event digest and verify the historical token after rotation from the CLI. No external time authority or production credentials are used.
+- The browser suite checks PDFs, filtered interactive charts, a short study, the demo role switch and revocation in addition to the original intake and transfer scenario.

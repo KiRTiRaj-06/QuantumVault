@@ -35,7 +35,7 @@ This is an experimental composition. Using named algorithms does not establish v
 | Wrong recipient | Fingerprint shown and compared at transfer | Confirm via another trusted channel. Self-registration does not establish a legal identity. |
 | Former custodian access | Replace active envelope and owner in one transaction | Previously downloaded files, old copies and old keys cannot be recalled. |
 | Session misuse | Random 256-bit cookie, HttpOnly, SameSite Strict, loopback origin validation and 15-minute idle expiry | Local HTTP, shared browser profiles and compromised hosts remain outside protection. |
-| Key loss | Encrypted local database backup possible | No recovery, escrow, rotation or revocation. Loss of passphrase can permanently strand data. |
+| Key loss | Encrypted local database backup possible | No recovery or escrow. See the [key rotation and revocation guide](PHASE2.md). Loss of passphrase can permanently strand data. |
 | Misleading reports | Signed fields, independent verifier and optional head comparison | Embedded public keys alone cannot establish origin or freshness. |
 | Resource exhaustion | 10 MiB per exhibit, one active benchmark worker | Open enrollment, no quotas or rate limits, synchronous signing and unbounded history restrict use to a controlled lab. |
 
@@ -43,4 +43,4 @@ This is an experimental composition. Using named algorithms does not establish v
 
 Do not bind the service to a network interface or share it through a tunnel. Account enrollment is open locally. Private keys are accessible to the trusted process during a session and memory erasure cannot be guaranteed. Reports include metadata, public keys and signatures. Downloads may contain arbitrary bytes. Only open your own safe synthetic samples. Logs cover successful exhibit actions, not every login, view, failure or report export.
 
-For real deployments, obtain independent cryptographic review, approved identities, enforced role separation, key lifecycle management, trusted timestamps, off-host retention, fault recovery, audited access and institutional approval.
+For real deployments, obtain independent cryptographic review, approved identities, hardened administrator controls, recoverable key management, independently trusted timestamps, off-host retention, fault recovery, audited access and institutional approval. See [Phase 2](PHASE2.md) for the implemented controls and limitations.
