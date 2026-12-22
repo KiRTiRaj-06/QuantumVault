@@ -34,9 +34,9 @@ footer{border-top:1px solid #dce5eb;padding-top:11px;margin-top:18px;color:#5166
 <section class="diagram">
 <div class="label">Trusted workstation &nbsp; · &nbsp; Loopback only</div>
 <div class="top">
-<div><small>01 &nbsp; Interface</small><h2>Investigator browser</h2><p>Register exhibits, verify files, review custody, export reports and run timing trials.</p></div>
+<div><small>01 &nbsp; Interface</small><h2>Officer browser</h2><p>Register exhibits, verify files, review custody, export reports and run timing trials.</p></div>
 <div class="arrow">⇄<span>Local HTTP</span></div>
-<div class="service"><small>02 &nbsp; Trusted service</small><h2>Node.js application</h2><p>Check the session and owner, validate the full history and authorize each action.</p></div>
+<div class="service"><small>02 &nbsp; Trusted service</small><h2>Node.js application</h2><p>Check role, case assignment and exhibit grants. Verify custody history before release.</p></div>
 <div class="arrow">⇄<span>Transaction</span></div>
 <div><small>03 &nbsp; Persistence</small><h2>SQLite vault</h2><p>Encrypted files, wrapped keys and protected private keys. Metadata and signed events remain readable.</p></div>
 </div>
@@ -51,8 +51,8 @@ footer{border-top:1px solid #dce5eb;padding-top:11px;margin-top:18px;color:#5166
 <div class="rail">
 <div><h3><b>1</b>Intake</h3><p>Alex registers a file and signs its manifest and key envelope digests.</p></div>
 <div><h3><b>2</b>Checkpoint</h3><p>Verify the chain and file, countersign the event and retain its hash separately.</p></div>
-<div><h3><b>3</b>Handoff</h3><p>Confirm Riley’s fingerprint, rewrap the file key and commit the signed transfer.</p></div>
-<div><h3><b>4</b>Review</h3><p>Riley verifies and downloads. A reviewer checks the JSON report against a trusted hash.</p></div>
+<div><h3><b>3</b>Handoff</h3><p>Riley confirms the recipient and signs a grant for one exhibit.</p></div>
+<div><h3><b>4</b>Review</h3><p>The assigned expert signs the download event and can submit findings separately.</p></div>
 </div>
 <footer><div><strong>Benchmark lab</strong> &nbsp; Synthetic workloads measure cryptographic calls and complete custody operations separately.</div><strong>Lab use only</strong></footer>
 </main></body></html>

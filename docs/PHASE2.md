@@ -1,3 +1,5 @@
+> Historical workflow for version 0.2. See the [current case and badge guide](CASES.md) for permissions, account setup and demo instructions.
+
 # QuantumVault 0.2 operator guide
 
 ## Try the features

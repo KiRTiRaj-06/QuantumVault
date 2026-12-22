@@ -7,7 +7,7 @@ export const MAX=10*1024*1024;
 export function check(condition,message,status=400) {
   if (!condition) throw Object.assign(Error(message),{status});
 }
-const clean = (value,max) => typeof value==='string' && value.length<=max &&
+export const clean = (value,max) => typeof value==='string' && value.length<=max &&
   !/[\x00-\x1f\x7f\u202a-\u202e\u2066-\u2069]/.test(value);
 export class Vault {
   constructor(path=':memory:') {
@@ -188,7 +188,7 @@ export class Vault {
     }catch(e){key.fill(0);throw e;}
   }
   recordStamp(actor,id,head,receipt){
-    this.authority(actor,['investigator']);
+    this.authority(actor,['investigator','custodian']);
     const report=this.act(actor,id,'report');
     check(report.head===head,'Evidence changed during timestamping. Retry.',409);
     this.db.prepare('INSERT OR REPLACE INTO stamps VALUES(?,?,?)').run(id,head,JSON.stringify(receipt));
@@ -198,7 +198,7 @@ export class Vault {
     check(clean(note,500),'Enter a single line up to 500 characters.');
     try {
       return this.transaction(()=>{
-        const role=this.authority(actor,action==='report'?['investigator','auditor']:['investigator']);
+        const role=this.authority(actor,action==='report'?['investigator','auditor','custodian']:['investigator','custodian']);
         const {record,key,bytes,head,lookup}=this.inspect(id,role==='auditor'?null:actor);
         try {
           if(action==='report'){

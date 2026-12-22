@@ -10,7 +10,10 @@ flowchart LR
   I[Investigator] --> UI[Local browser]
   subgraph PC[Trusted workstation]
     UI -->|Loopback HTTP| API[Session and request checks]
-    API --> V[Evidence service]
+    API --> CV[CaseVault role and assignment policy]
+    CV --> V[Evidence service]
+    CV --> G[Requests and signed grants]
+    G --> DB
     V --> C[Node crypto and OpenSSL]
     V -->|Atomic writes| DB[(SQLite)]
     API -->|Trial count only| W[Benchmark worker]
@@ -39,38 +42,37 @@ flowchart LR
 
 ```mermaid
 sequenceDiagram
-  actor A as Alex
-  participant V as Vault
-  participant K as Crypto provider
-  participant D as SQLite
-  actor B as Riley
-  A->>V: File, case ID and collection note
-  V->>K: Hash file, encrypt under fresh key
-  V->>K: Wrap key for Alex and sign intake
-  V->>D: Insert ciphertext, metadata, envelope and event
-  A->>V: Request checkpoint
-  V->>D: Load current record under write lock
-  V->>K: Verify history, unwrap, authenticate file
-  V->>K: Sign event with ML-DSA and countersign with SLH-DSA
-  V->>D: Commit checkpoint
-  A->>V: Transfer to Riley with reason and fingerprint
-  V->>D: Begin transaction and require current owner Alex
-  V->>K: Validate record and recover file key
-  V->>K: Wrap for Riley and sign transfer as Alex
-  V->>D: Commit new owner, envelope and event together
-  B->>V: Request download
-  V->>D: Require current owner Riley
-  V->>K: Verify full chain, unwrap and check file
-  V->>D: Commit signed download authorization
-  V-->>B: Return original bytes
+  actor Lead
+  actor Collector
+  participant V as CaseVault
+  actor Custodian
+  actor Expert
+  Lead->>V: Unique case ID, description, custodian and assignments
+  Collector->>V: Evidence submission for assigned case
+  V->>V: Encrypt, wrap for custodian, sign intake with collector badge
+  Expert->>V: Request one exhibit with reason
+  V->>Custodian: Show request in the custody queue
+  Custodian->>V: Approve after confirming recipient fingerprint
+  V->>V: Validate history, wrap recipient key and sign grant
+  Expert->>V: Request download
+  V->>V: Check assignment, active grant, signatures and file integrity
+  V-->>Expert: Log signed access and return bytes
+  Expert->>V: Upload separate signed report
+  Custodian->>V: Withdraw grant
 ```
 
-The transfer is unilateral. A recipient's later signed action shows use of the recipient account. It is not a receipt for a physical handover. There is no pending or automatic acceptance state.
+A custodian can also initiate a handoff to an assigned officer or lead. The original remains with the designated custodian. [Case rules](CASES.md) define each operation.
 
 ## Data model
 
 ```mermaid
 erDiagram
+  INVESTIGATORS ||--|| OFFICERS : identifies
+  CASES ||--o{ TEAM : includes
+  OFFICERS ||--o{ TEAM : joins
+  CASES ||--o{ EVIDENCE : groups
+  EVIDENCE ||--o{ PERMITS : authorizes
+  EVIDENCE ||--o{ PREVIEWS : wraps
   INVESTIGATORS ||--o{ EVIDENCE : holds
   EVIDENCE ||--|| MANIFEST : contains
   EVIDENCE ||--|| ENVELOPE : protects
@@ -79,7 +81,7 @@ erDiagram
   EVENT ||--o| CHECKPOINT : includes
 ```
 
-The physical tables are **investigators**, **evidence**, **historical** for retired public keys, **decisions** for administrative history and **stamps** for RFC 3161 receipts. Manifest, envelope and events are nested JSON. The schema lives in the Vault constructor.
+CaseVault stores badge and enrollment baselines in **officers**, descriptions and leads in **cases**, assignments in **team**, decisions and delegated key envelopes in **permits**, and viewer envelopes in **previews**. The other tables are **investigators**, **evidence**, **historical** for retired public keys, **decisions** for administrative history and **stamps** for RFC 3161 receipts. Manifest, envelope and events are nested JSON. The schema lives in the Vault constructor.
 
 | Object | Fields and invariants |
 | --- | --- |
@@ -89,11 +91,11 @@ The physical tables are **investigators**, **evidence**, **historical** for reti
 | envelope | id, recipient name, public bundle fingerprint, KEM ciphertext and encrypted file key |
 | record | meta, SHA-256 blobHash, current envelope and ordered events |
 | event | body, ML-DSA signature and optional SLH-DSA seal or successor signature. Sequence starts at one. |
-| session | In-memory actor and private keys, vault handle and expiration. Demo includes four temporary actors. |
+| session | In-memory actor and private keys, vault handle and expiration. Demo includes nine temporary actors. |
 
 ## Storage invariants
 
-- Only the owning investigator can unwrap the file. Auditors can check signed history, envelope and encrypted blob digests. Administrators manage accounts without reading exhibits. A transfer signs the new recipient and envelope digest. The original encrypted file stays unchanged.
+- Custodians retain the primary key envelope. Authorized readers receive separate encrypted key envelopes. The server enforces both the current assignment and the allowed operation. Auditors check signatures and encrypted file digests without unwrapping.
 - SQLite `BEGIN IMMEDIATE` serializes changes. The active owner and all dependencies are checked inside the transaction. Failed validation rolls back the operation.
 - A checkpoint authenticates the history through that event. Later events have their own signatures and can receive another checkpoint.
 - List and timeline views display stored metadata. Use **Verify integrity** to authenticate content and history. Every download, transfer, report and checkpoint also checks them.

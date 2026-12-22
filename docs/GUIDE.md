@@ -1,3 +1,5 @@
+> Historical workflow for version 0.2. See the [current case and badge guide](CASES.md) for permissions, account setup and demo instructions.
+
 # Operator and demonstration guide
 
 ## Five-minute demonstration

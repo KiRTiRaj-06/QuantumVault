@@ -3,12 +3,12 @@ const $=s=>document.querySelector(s), app=$('#app'), dialog=$('dialog');
 const icon=(name,size=18)=>`<svg aria-hidden="true" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round">${icons[name]}</svg>`;
 const esc=x=>String(x).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 const logo=`<div class="logo"><svg viewBox="0 0 40 44" width="34" height="38" fill="none" stroke="currentColor" stroke-width="3.3"><path d="M20 2 37 12V31L20 41 3 31V12Z"/><path d="M20 10 30 16V27L20 33 10 27V16Z M20 22 37 32"/></svg>QuantumVault</div>`;
-const pages={vault:['Vault','Evidence vault'],history:['History','Custody log'],bench:['ChartNoAxesCombined','Benchmark lab'],study:['Activity','Research charts'],keys:['KeyRound','Key directory']};
-const labels={rotate:'Custodian keys rotated',intake:'Evidence registered',checkpoint:'Checkpoint signed',verify:'Integrity verified',transfer:'Custody transferred',download:'Download authorized'};
+const pages={cases:['FolderClosed','Cases'],reports:['FileText','Case reports'],requests:['ArrowRightLeft','Access requests'],security:['ShieldCheck','Security review'],vault:['Vault','Evidence vault'],history:['History','Custody log'],bench:['ChartNoAxesCombined','Benchmark lab'],study:['Activity','Research charts'],keys:['KeyRound','Key directory']};
+const labels={grant:'Access granted',withdraw:'Access withdrawn',access:'Delegated file access',rotate:'Custodian keys rotated',intake:'Evidence registered',checkpoint:'Checkpoint signed',verify:'Integrity verified',transfer:'Custody transferred',download:'Download authorized'};
 const date=d=>new Date(d).toLocaleString('en-GB',{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit'});
 const size=n=>n<1024?n+' B':n<1048576?(n/1024).toFixed(1)+' KiB':(n/1048576).toFixed(1)+' MiB';
 const fileIcon=f=>`<span class="file ${f.endsWith('.csv')?'green':f.endsWith('.json')?'purple':'blue'}">${icon(f.endsWith('.csv')?'FileSpreadsheet':f.endsWith('.json')?'FileJson':'FileText',21)}</span>`;
-let state, page='vault', current, result, timer, lockTimer;
+let state, page='cases', current, result, timer, lockTimer;
 function toast(text,error=false){
   const t=$('#toast');
   t.textContent=text;t.className=error?'error':'';t.hidden=false;
@@ -32,19 +32,19 @@ async function refresh(){
   state=await api('state');render();
 }
 function login(register=false){
-  clearTimeout(lockTimer);state=null;result=null;experiment=null;current=null;page='vault';dialog.innerHTML='';
+  clearTimeout(lockTimer);state=null;result=null;experiment=null;current=null;review=null;caseFilter='';page='cases';dialog.innerHTML='';
   app.innerHTML=`<main class="login"><section class="splash">${logo}
   <div class="pattern"><svg viewBox="0 0 640 640" fill="none" stroke="currentColor">${Array.from({length:23},(_,i)=>`<ellipse cx="320" cy="320" rx="${95+i*9}" ry="${265-i*5}" transform="rotate(${i*6} 320 320)"/>`).join('')}</svg></div>
   <div class="pitch"><div class="eyebrow">DIGITAL FORENSICS &nbsp; / &nbsp; RESEARCH LAB</div><h1>Digital evidence.<br><em>Verifiable custody.</em></h1>
   <p>Register encrypted exhibits, sign each handoff and measure post-quantum performance.</p></div>
   <small>FIPS 203 &nbsp; / &nbsp; FIPS 204 &nbsp; / &nbsp; FIPS 205</small></section>
   <div class="access"><form id="auth"><span class="tile">${icon('Fingerprint',30)}</span>
-  <h2>${register?'Create investigator':'Unlock workspace'}</h2>
-  <p>${register?'Keep your passphrase safe. There is no recovery option.':'Sign in with your local investigator account.'}</p>
-  <label>Investigator ID<input name="name" required autocomplete="username" placeholder="alex.morgan" maxlength="32"></label>
+  <h2>${register?'Create officer':'Unlock workspace'}</h2>
+  <p>${register?'You’ll receive a unique badge and start as an unassigned collector.':'Sign in with your local officer account.'}</p>
+  <label>Officer ID<input name="name" required autocomplete="username" placeholder="alex.morgan" maxlength="32"></label>
   <label>Passphrase<input name="password" type="password" autocomplete="${register?'new':'current'}-password" placeholder="At least 12 characters" required minlength="12" maxlength="256"></label>
   <button class="primary">${register?'Create account':'Unlock vault'} ${icon('ArrowRight')}</button>
-  <button type="button" class="link" data-do="${register?'login':'register'}">${register?'Back to sign in':'Create investigator account'}</button>
+  <button type="button" class="link" data-do="${register?'login':'register'}">${register?'Back to sign in':'Create officer account'}</button>
   <div class="divider">OR</div><button type="button" data-do="demo">${icon('FlaskConical')} Open demo workspace</button>
   <small>Local research prototype. Use simulated evidence only.<br>Demo records disappear when you sign out.</small>
   </form></div></main>`;
@@ -55,12 +55,12 @@ function keyPanel(){
   return `<section class="card pad"><div class="spread"><h3>Public key fingerprints</h3><button class="primary" data-do="rotate">${icon('RefreshCw')}Rotate my keys</button></div>
   <p>SHA-256 over each account’s three public keys. Compare the full value over a separate trusted channel.</p>
   ${state.directory.map(d=>`<div class="person"><span class="tile">${icon('UserRound')}</span><div><strong>${esc(d.name)} ${d.name===state.name?' · You':''}</strong>
-  <small>${esc(d.role)}${d.revoked?' · Revoked': ''}${d.holdings!=null?' · '+d.holdings+' exhibits':''}</small></div>
+  <small>${roleNames[d.role]} · ${esc(d.badge)}${d.revoked?' · Revoked': ''}${d.holdings!=null?' · '+d.holdings+' exhibits':''}</small></div>
   ${!d.revoked && d.name!==state.name?`<div class="row right">
     ${state.demo?`<button data-do="as/${esc(d.name)}">View as ${esc(d.name)}</button>`:''}
     ${state.role==='administrator'?`<button data-do="manage/${esc(d.name)}">Manage ${esc(d.name)}</button>`:''}</div>`:''}
   <code>${esc(d.fingerprint)}</code></div>`).join('')}</section>
-  ${state.role!=='investigator'?`<section class="card pad decisions"><h3>Account activity</h3><p>Most recent 200 administrative decisions and key changes.</p>
+  ${state.role==='auditor'?`<section class="card pad decisions"><h3>Account activity</h3><p>Most recent 200 administrative decisions and key changes.</p>
   ${state.decisions.map(d=>`<div class="event">${icon('History')}<div><b>${esc(d.subject)} · ${esc(d.action)}</b><small>${esc(d.actor)} · ${date(d.at)}</small><p>${esc(d.reason)}</p></div></div>`).join('')}</section>`:''}`;
 }
 function studyPanel(){
@@ -103,50 +103,110 @@ function showStudy(){
   }
   draw();
 }
+const roleNames={collector:'Evidence collector',custodian:'Evidence custodian',lead:'Lead investigator',officer:'Investigating officer',scientist:'Scientific officer',expert:'Forensic expert',administrator:'System administrator',auditor:'Security auditor'};
+const specialist=()=>['scientist','expert'].includes(state.role);
+const who=n=>state.directory.find(d=>d.name===n);
+const badge=n=>who(n)?.badge||'';
+const person=d=>esc(d.name)+' · '+esc(d.badge)+' · '+roleNames[d.role];
+const options=arr=>arr.map(d=>`<option value="${esc(d.name)}">${person(d)}</option>`).join('');
+const button=(op,title,ico='ArrowRight',primary=false)=>`<button class="${primary?'primary':''}" data-do="${esc(op)}">${icon(ico,16)}${esc(title)}</button>`;
+let caseFilter='',review;
+function casePanel(){
+  const {cases,items,role,name}=state;
+  return `<section class="case-grid">${cases.map((c,k)=>{
+    const team=c.team.map(who).filter(Boolean);
+    const records=items.filter(i=>i.caseId===c.id);
+    const canAssign=name===c.lead||(!c.lead&&name===c.custodian);
+    return `<article class="card case-card">
+      <div class="spread"><span class="tile">${icon('FolderClosed',24)}</span><small>${c.created?date(c.created):''}</small></div>
+      <h2>${esc(c.id)}</h2><p>${esc(c.description)}</p>
+      <div class="team">${team.map(d=>`<div><span>${esc(d.name)} <small>${roleNames[d.role]}</small></span><b>${esc(d.badge)}</b></div>`).join('')}</div>
+      <div class="case-foot"><small>${records.filter(i=>i.kind!=='report').length} visible exhibit${records.filter(i=>i.kind!=='report').length===1?'':'s'} · ${records.filter(i=>i.kind==='report').length} report${records.filter(i=>i.kind==='report').length===1?'':'s'}</small>
+      <div class="row">${button('case/'+k,'Open case','Vault',true)}${canAssign?button('team/'+k,c.lead?'Manage team':'Assign lead','UserRound'):''}</div></div>
+    </article>`;
+  }).join('')||`<section class="card empty"><h3>No assigned cases</h3>${role==='lead'?'Create a case to assign the team.':'A lead investigator can assign you by badge number.'}</section>`}</section>`;
+}
+function requestPanel(){
+  return `<section class="card pad"><h3>Access decisions</h3><p>Grants apply to one exhibit. The custodian retains the original.</p>
+  ${state.requests.map((r,k)=>{
+    const exhibit=state.items.find(i=>i.id===r.item);
+    const actions=state.role!=='custodian'?'':r.status==='pending'?button('approve/'+k,'Approve','Check',true)+button('deny/'+k,'Deny','X'):r.status==='approved'?button('withdraw/'+k,'Withdraw','X'):'';
+    return `<div class="event"><div class="tile">${icon('ArrowRightLeft')}</div><div class="grow">
+      <div class="spread"><b>${esc(exhibit?.filename||'Exhibit '+r.item.slice(0,8))} · ${esc(r.caseId)}</b><span class="pill">${esc(r.status)}</span></div>
+      <small>${esc(r.name)} · ${badge(r.name)} · ${date(r.created)} · ${esc(r.kind)}</small>
+      <p>${esc(r.reason)}</p>${r.decision?`<small>Decision · ${esc(r.decision)}</small>`:''}
+      <div class="row">${actions}</div></div></div>`;
+  }).join('')||'<p>No requests or handoffs yet.</p>'}</section>`;
+}
+function securityPanel(){
+  return `<section class="card pad"><div class="spread"><h3>System integrity</h3>${button('scan','Run integrity checks','ShieldCheck',true)}</div>
+  <p>Check SQLite, badge and enrollment records, public keys, signed custody events and encrypted file hashes without opening plaintext.</p>
+  ${review?`<div class="spread"><b>Database · ${review.database?'Passed':'Review required'}</b><small>${date(review.at)}</small></div>
+  <div class="scroll"><table><thead><tr><th>Officer</th><th>Badge</th><th>Role</th><th>Account</th><th>Integrity</th></tr></thead>
+  <tbody>${review.users.map(u=>`<tr><td>${esc(u.name)}</td><td>${esc(u.badge)}</td><td>${roleNames[u.role]||'Unknown'}</td><td>${u.revoked?'Revoked':'Active'}</td><td>${u.ok?'Passed':'Review required'}</td></tr>`).join('')}</tbody></table></div>
+  <p>${review.records.filter(r=>r.ok).length} of ${review.records.length} signed records passed. ${review.records.filter(r=>r.frozen).length} frozen holdings.</p>
+  ${button('audit-json','Export audit results','Download')}`:''}</section>`;
+}
 function render(){
-  const {name,demo,items,role}=state;
-  const custodian=role==='investigator',admin=role==='administrator';
-  if(admin&&['vault','history'].includes(page))page='keys';
+  const {name,demo,role}=state;
+  const audit=role==='auditor';
+  const allowed=['cases','vault','keys'];
+  if(role!=='collector'&&role!=='officer')allowed.push('reports');
+  if(['custodian','lead','officer','scientist','expert','auditor'].includes(role))allowed.push('requests');
+  if(['custodian','lead','auditor','administrator'].includes(role))allowed.push('history');
+  if(audit)allowed.push('security','bench','study');
+  if(!allowed.includes(page))page='cases';
+  if(!state.cases.some(c=>c.id===caseFilter))caseFilter='';
+  const tools=page==='cases'&&role==='lead'?button('create','Create case','Plus',true):
+    page==='vault'&&role==='collector'&&state.cases.length?button('intake','Register evidence','Plus',true):
+    page==='reports'&&specialist()&&state.cases.length?button('reports','Upload report','Upload',true):'';
+  const hint={cases:role==='administrator'?'Read-only case oversight. Manage accounts in the key directory.':'Open a case to review the assigned team and records.',
+    vault:role==='collector'?'Register exhibits and review files within your assignments.':specialist()?'Request access from the custodian to open a restricted exhibit.':'Review exhibits and their signed histories.',
+    reports:'Scientific findings and expert reports are stored separately from original evidence.',
+    history:'Signed events for records available to your role.',requests:'Review individual access requests and signed handoffs.',
+    bench:'Run cryptographic benchmarks on synthetic data.',study:'Compare verification time and storage by workload.',security:'Read-only integrity checks and account oversight.',keys:'Compare badge numbers and public key fingerprints independently.'};
   app.innerHTML=`<div class="shell"><aside>${logo}<small class="eyebrow">WORKSPACE</small>
-  <nav>${Object.entries(pages).filter(([k])=>!admin||!['vault','history'].includes(k)).map(([k,[ico,label]])=>`<button class="${k===page?'selected':''}" data-page="${k}">${icon(ico,19)}${label}</button>`).join('')}</nav>
-  <div class="bottom"><div class="suite">${icon('ShieldCheck',23)}<strong>Cryptography</strong><small>ML-KEM-768<br>ML-DSA-65<br>SLH-DSA-SHA2-192f</small></div>
+  <nav>${Object.entries(pages).filter(([k])=>allowed.includes(k)).map(([k,[ico,label]])=>`<button class="${k===page?'selected':''}" data-page="${k}">${icon(ico,19)}${label}${k==='requests'&&state.requests.some(r=>r.status==='pending')?'<span aria-hidden="true">•</span>':''}</button>`).join('')}</nav>
+  <div class="bottom"><div class="suite">${icon('ShieldCheck',23)}<strong>${esc(state.badge)}</strong><small>${roleNames[role]}</small></div>
   <button data-do="logout">${icon('LogOut')} Sign out</button></div></aside>
   <main><header><span class="crumb">${icon('Layers3')} Workspace &nbsp; / &nbsp; <b>${pages[page][1]}</b></span><div class="row">
-  ${demo&&custodian&&state.directory.some(d=>d.name!==name&&!d.revoked&&d.role==='investigator')?`<button class="mini" data-do="switch">${icon('ArrowRightLeft',15)} Switch investigator</button>`:''}
-  <span class="status"><i></i> ${demo?'Demo session':'Local session'}</span>
-  <button class="user" data-page="keys"><span class="avatar">${esc(name.slice(0,2).toUpperCase())}</span>${esc(name)}<small>${role}</small></button></div></header>
-  <div class="content"><section class="heading"><div><h1>${pages[page][1]}</h1><p>${{study:'Explore how checkpoint frequency and file size affect a custody record.',vault:custodian?'Manage exhibits in your custody and review their signed history.':'Read-only audit of all custody records. File contents remain encrypted.',history:custodian?'Signed events for exhibits currently in your custody.':'Signed events across all custodians.',bench:'Measure cryptographic operations on this computer using synthetic data.',keys:'Compare fingerprints with investigators before transferring custody.'}[page]}</p></div>
-  ${page==='vault'&&custodian?`<button class="primary" data-do="intake">${icon('Plus')} Register evidence</button>`:''}</section>
+  ${demo?button('choose','Switch demo role','ArrowRightLeft'):''}
+  <button class="mini" data-do="refresh" aria-label="Refresh workspace">${icon('RefreshCw',15)}</button>
+  <button class="user" data-page="keys"><span class="avatar">${esc(name.slice(0,2).toUpperCase())}</span><span>${esc(name)}<small>${roleNames[role]} · ${esc(state.badge)}</small></span></button></div></header>
+  <div class="content"><section class="heading"><div><h1>${pages[page][1]}</h1><p>${hint[page]}</p></div>${tools}</section>
   <div id="panel"></div></div></main></div>`;
   const panel=$('#panel');
-  if(page==='vault'){
-    const checkpointed=items.filter(hasSeal).length;
-    panel.innerHTML=`<section class="stats">${[['FileCheck2','Exhibits',items.length,'mint'],['FolderClosed','Cases',new Set(items.map(i=>i.caseId)).size,'blue'],['ShieldCheck','With checkpoint',checkpointed,'purple']].map(([ico,label,count,color])=>`<div class="card stat"><span class="tile ${color}">${icon(ico,23)}</span><div><small>${label}</small><b>${count}</b></div></div>`).join('')}</section>
-    <section class="card"><div class="toolbar"><div class="search">${icon('Search')}<input id="search" aria-label="Search evidence" placeholder="Search files or case IDs"></div>
-    <select id="filter" aria-label="Checkpoint filter"><option value="">All exhibits</option><option value="yes">With checkpoint</option><option value="no">No checkpoint</option></select></div>
-    <div id="list"></div></section><p class="foot">${icon('LockKeyhole',14)} AES-256-GCM encrypted files · Select an exhibit to verify its contents and custody chain.</p>`;
-    $('#search').oninput=rows;$('#filter').onchange=rows;rows();
+  if(page==='cases')panel.innerHTML=casePanel();
+  if(page==='security')panel.innerHTML=securityPanel();
+  if(page==='requests')panel.innerHTML=requestPanel();
+  if(page==='vault'||page==='reports'){
+    panel.innerHTML=`<section class="card"><div class="toolbar"><div class="search">${icon('Search')}<input id="search" aria-label="Search records" placeholder="Search files or case IDs"></div>
+    <select id="filter" aria-label="Filter by case"><option value="">All visible cases</option>${state.cases.map(c=>`<option ${caseFilter===c.id?'selected':''}>${esc(c.id)}</option>`).join('')}</select></div>
+    <div id="list"></div></section><p class="foot">${icon('LockKeyhole',14)} Encrypted storage · Use simulated records only.</p>`;
+    $('#search').oninput=rows;$('#filter').onchange=()=>{caseFilter=$('#filter').value;rows();};rows();
   }
-  if(page==='history')panel.innerHTML=`<section class="card pad">${timeline(items.flatMap(item=>item.events.map(e=>({...e,filename:item.filename}))).sort((a,b)=>b.at.localeCompare(a.at)))}</section>`;
+  if(page==='history')panel.innerHTML=`<section class="card pad">${timeline(state.items.filter(i=>!i.restricted).flatMap(item=>item.events.map(e=>({...e,filename:item.filename}))).sort((a,b)=>b.at.localeCompare(a.at)))}</section>`;
   if(page==='keys')panel.innerHTML=keyPanel();
   if(page==='study')studyPanel();
   if(page==='bench')bench();
 }
-const hasSeal=item=>item.events.some(e=>e.action==='checkpoint');
 function rows(){
-  const q=$('#search').value.toLowerCase(),f=$('#filter').value;
-  const items=state.items.filter(i=>(i.filename+' '+i.caseId).toLowerCase().includes(q)&&(!f||hasSeal(i)===(f==='yes')));
-  $('#list').innerHTML=items.length?`<div class="scroll"><table><thead><tr><th>Evidence file</th><th>Case ID</th><th>Checkpoint</th><th>Events</th><th>Last activity</th><th></th></tr></thead><tbody>
-  ${items.map(i=>`<tr data-open="${esc(i.id)}"><td><button class="filename">${fileIcon(i.filename)}<span>${esc(i.filename)}<small>${size(i.size)}</small></span></button></td>
-  <td>${esc(i.caseId)}</td><td>${hasSeal(i)?`<span class="pill">${icon('BadgeCheck',15)} Signed</span>`:'<span class="muted">None</span>'}</td>
-  <td>${i.events.length}</td><td>${date(i.events.at(-1).at)}</td><td>${icon('ChevronRight',16)}</td></tr>`).join('')}
-  </tbody></table></div><footer>Showing ${items.length} of ${state.items.length} exhibits</footer>`:
-  `<div class="empty">${icon('FolderClosed',30)}<h3>${state.items.length?'No matching evidence':'Your vault is empty'}</h3>${state.items.length?'Try another search or filter.':'Register a simulated file to begin a custody history.'}</div>`;
+  const q=$('#search').value.toLowerCase();
+  const items=state.items.filter(i=>(i.kind==='report')===(page==='reports')&&(!caseFilter||i.caseId===caseFilter)&&
+    ((i.filename||i.id)+' '+i.caseId).toLowerCase().includes(q));
+  $('#list').innerHTML=items.length?`<div class="scroll"><table><thead><tr><th>${page==='reports'?'Report':'Exhibit'}</th><th>Case ID</th><th>Custodian</th><th>Access</th><th>Events</th><th></th></tr></thead><tbody>
+  ${items.map(i=>{
+    const waiting=state.requests.some(r=>r.item===i.id&&r.status==='pending'&&r.name===state.name);
+    if(i.restricted)return `<tr><td>${icon('LockKeyhole')} &nbsp;Exhibit ${esc(i.id.slice(0,8))}</td><td>${esc(i.caseId)}</td><td>${esc(state.cases.find(c=>c.id===i.caseId).custodian)}</td><td>${waiting?'Pending':button('request/'+i.id,'Request access','KeyRound')}</td><td>—</td><td></td></tr>`;
+    return `<tr data-open="${esc(i.id)}"><td><button class="filename">${fileIcon(i.filename)}<span>${esc(i.filename)}<small>${size(i.size)} · ${esc(i.id.slice(0,8))}</small></span></button></td>
+    <td>${esc(i.caseId)}</td><td>${esc(i.events.at(-1).owner)}</td><td><span class="pill">${i.isOwner?'Custody':i.canRead?'Granted':'Read only'}</span></td>
+    <td>${i.events.length}</td><td>${icon('ChevronRight',16)}</td></tr>`;
+  }).join('')}</tbody></table></div><footer>${items.length} visible records</footer>`:'<div class="empty"><h3>No matching records</h3>Check the case filter and your assignments.</div>';
 }
 function timeline(events){
-  return events.map(e=>`<div class="event"><span class="tile">${icon(({intake:'Upload',verify:'Check',checkpoint:'ShieldCheck',transfer:'ArrowRightLeft',download:'Download'})[e.action])}</span>
+  return events.map(e=>`<div class="event"><span class="tile">${icon(({access:'File',grant:'KeyRound',withdraw:'X',rotate:'RefreshCw',intake:'Upload',verify:'Check',checkpoint:'ShieldCheck',transfer:'ArrowRightLeft',download:'Download'})[e.action])}</span>
     <div><strong>${esc(labels[e.action])}</strong> ${e.filename?`<button class="link" data-open="${esc(e.id)}">${esc(e.filename)}</button>`:''}
-    <small>${esc(e.actor)}${e.action==='transfer'?' → '+esc(e.owner):''} · ${date(e.at)} · #${e.sequence}</small>${e.note?`<p>${esc(e.note)}</p>`:''}</div></div>`).join('')||'<p>No custody events yet.</p>';
+    <small>${esc(e.actor)} · ${esc(e.badge||badge(e.actor))}${e.access?' → '+esc(e.access.name)+' · '+esc(e.access.badge):''}${e.action==='transfer'?' → '+esc(e.owner):''} · ${date(e.at)} · #${e.sequence}</small>${e.note?`<p>${esc(e.note)}</p>`:''}</div></div>`).join('')||'<p>No custody events yet.</p>';
 }
 function modal(title,body){
   dialog.innerHTML=`<div class="spread"><h2>${title}</h2><button class="close" aria-label="Close" data-do="close">${icon('X')}</button></div>${body}<div id="feedback" role="alert"></div>`;
@@ -156,18 +216,24 @@ function modal(title,body){
 function details(id){
   current=state.items.find(i=>i.id===id);
   const i=current;
-  if(!i){dialog.close();return;}
-  modal('Evidence details',`<div class="summary">${fileIcon(i.filename)}<div><strong>${esc(i.filename)}</strong><small>${esc(i.caseId)} · ${size(i.size)}</small></div></div>
-  <div class="actions">${state.role==='investigator'?`<button class="primary" data-do="verify">${icon('ShieldCheck')}Verify integrity</button>
-  <button data-do="checkpoint">${icon('BadgeCheck')}Sign checkpoint</button>
-  <button data-do="transfer">${icon('ArrowRightLeft')}Transfer custody</button>
-  <button data-do="download">${icon('Download')}Download file</button>
-  ${i.stamps.includes(i.head)?'':`<button data-do="stamp">${icon('Clock3')}Timestamp event</button>`}`:''}
-  <button data-do="audit">${icon('ShieldCheck')}Check record</button>
-  <button data-do="pdf">${icon('FileText')}Export PDF</button></div>
-  <p class="stamp-info">${esc(state.clock.label)} · ${i.stamps.length} timestamp receipts · ${i.stamps.includes(i.head)?'Current event covered':'Current event unstamped'}</p>
+  if(!i||i.restricted){dialog.close();return;}
+  const report=i.kind==='report';
+  const audit=i.isOwner||['administrator','auditor'].includes(state.role);
+  const download=i.canRead||(report&&(state.role==='lead'||i.submittedBy===state.name));
+  modal(report?'Case report':'Evidence details',`<div class="summary">${fileIcon(i.filename)}<div><strong>${esc(i.filename)}</strong><small>${esc(i.caseId)} · ${size(i.size)} · ${esc(i.submittedBy||i.events[0].actor)}</small></div></div>
+  <div class="actions">
+  ${i.isOwner?button('verify','Verify integrity','ShieldCheck',true)+button('checkpoint','Sign checkpoint','BadgeCheck')+
+    (!report?button('transfer','Transfer access','ArrowRightLeft'):'')+button('publish','Refresh view keys','RefreshCw')+
+    (!i.stamps.includes(i.head)?button('stamp','Timestamp event','Clock3'):''):''}
+  ${i.preview?button('preview','Preview file','FileText'):''}
+  ${download?button('download','Download file','Download'):''}
+  ${audit?button('audit','Check record','ShieldCheck')+button('pdf','Export PDF','FileText'):''}
+  </div>
+  ${!i.preview&&state.role!=='auditor'?'<p class="stamp-info">Ask the custodian to refresh view keys to enable a file preview.</p>':''}
+  <div id="preview"></div>
+  <p class="stamp-info">${esc(state.clock.label)} · ${i.stamps.length} timestamp receipts</p>
   <small>File SHA-256</small><code>${esc(i.sha256)}</code><small>Latest event hash</small><code>${esc(i.head)}</code>
-  <div class="spread"><h3>Chain of custody</h3><button class="link" data-do="report">${icon('Download',15)} Export report</button></div>
+  <div class="spread"><h3>Chain of custody</h3>${audit?button('report','Export report','Download'):''}</div>
   ${timeline([...i.events].reverse())}`);
 }
 function bench(){
@@ -187,7 +253,69 @@ async function action(op){
   if(op==='close'){dialog.close();dialog.innerHTML='';return;}
   if(op==='login'||op==='register')return login(op==='register');
   if(op==='logout'){await api(op);login();return;}
-  if(op==='switch'||op==='demo'){await api(op,op==='switch'?{name:state.directory.find(d=>d.name!==state.name && d.role==='investigator'&&!d.revoked).name}:{});page='vault';return refresh();}
+  if(op==='demo'){await api(op);page='cases';return refresh();}
+  if(op==='refresh')return refresh();
+  if(op==='choose')return modal('Switch demo role',`<div class="demo-list">${state.directory.filter(d=>!d.revoked&&d.name!==state.name).map(d=>`<button data-do="as/${esc(d.name)}"><span>${roleNames[d.role]}<small>${esc(d.name)} · ${esc(d.badge)}</small></span>${icon('ChevronRight')}</button>`).join('')}</div>`);
+  if(op==='scan'){review=await api('security');return render();}
+  if(op==='audit-json')return save(review,'security-review.json');
+  if(op.startsWith('case/')){caseFilter=state.cases[Number(op.split('/')[1])].id;page='vault';return render();}
+  if(op==='create'){
+    const choices=state.directory.filter(d=>d.role==='custodian'&&!d.revoked);
+    return modal('Create case',choices.length?`<form id="cases">
+    <label>Unique case ID<input name="caseId" required maxlength="48" placeholder="IR-2026-001"></label>
+    <label>Description<input name="description" required maxlength="500"></label>
+    <label>Evidence custodian<select required name="custodian">${options(choices)}</select></label>
+    <button class="primary">Create case</button></form>`:'<p>An administrator must enroll an evidence custodian first.</p>');
+  }
+  if(op.startsWith('team/')){
+    const c=state.cases[Number(op.slice(5))];
+    const eligible=state.directory.filter(d=>!d.revoked&&!c.team.includes(d.name)&&(c.lead?['collector','scientist','expert','officer'].includes(d.role):d.role==='lead'));
+    return modal('Assign officers · '+esc(c.id),`<form id="assign">
+      <input type="hidden" name="caseId" value="${esc(c.id)}">
+      ${eligible.length?`<label>New member<select name="name">${options(eligible)}</select></label><button class="primary">Assign officer</button>`:'<p>No eligible officers available.</p>'}</form>
+      <div class="team">${c.team.map(n=>`<div><span>${esc(n)} · ${badge(n)}</span>${c.lead===state.name&&n!==c.lead&&n!==c.custodian?button('remove/'+op.slice(5)+'/'+n,'Remove','X'):''}</div>`).join('')}</div>`);
+  }
+  if(op.startsWith('remove/')){
+    const [,k,name]=op.split('/');
+    return modal('Remove '+esc(name)+'?',`<form id="assign"><p>Ends all current assignments and file grants for this officer in ${esc(state.cases[k].id)}.</p>
+      <input type="hidden" name="caseId" value="${esc(state.cases[k].id)}"><input type="hidden" name="name" value="${esc(name)}"><input type="hidden" name="remove" value="yes"><button class="primary">Confirm removal</button></form>`);
+  }
+  if(op==='preview'||op.startsWith('preview/')){
+    const page=Number(op.split('/')[1]||0);
+    const value=await api('items/'+current.id+'/preview',{page});
+    $('#preview').innerHTML=`<div class="spread"><small>${esc(value.format)} · Page ${page+1} of ${value.pages}</small>
+      <div class="row">${page?button('preview/'+(page-1),'Previous','FileText'):''}
+      ${page+1<value.pages?button('preview/'+(page+1),'Next','ChevronRight'):''}</div></div><pre>${esc(value.text)}</pre>`;
+    return;
+  }
+  if(op==='publish'){
+    await api('items/'+current.id+'/publish');$('#feedback').textContent='View keys refreshed for eligible officers.';return;
+  }
+  if(op==='intake'||op==='reports'){
+    const report=op==='reports';
+    return modal(report?'Upload case report':'Register evidence',state.cases.length?`<form id="${op}">
+      <p>Use simulated files only. The assigned custodian receives the encrypted original.</p>
+      <label>${report?'Report':'Evidence'} file · up to 10 MiB<input name="file" type="file" required></label>
+      <label>Case ID<select name="caseId">${state.cases.map(c=>`<option ${caseFilter===c.id?'selected':''}>${esc(c.id)}</option>`).join('')}</select></label>
+      <label>Submission note<input name="note" maxlength="500"></label><button class="primary">Encrypt and register</button>
+    </form>`:'<p>You need a case assignment before uploading.</p>');
+  }
+  if(['request','transfer','approve','deny','withdraw'].includes(op.split('/')[0])){
+    const [act,k]=op.split('/');
+    const r=act==='request'?null:state.requests[Number(k)];
+    const id=act==='transfer'?current.id:act==='request'?k:r.item;
+    const titles={request:'Request access',transfer:'Transfer access',approve:'Approve access',deny:'Deny request',withdraw:'Withdraw access'};
+    const eligible=act==='transfer'?state.directory.filter(d=>!d.revoked&&['lead','officer'].includes(d.role)&&state.cases.find(c=>c.id===current.caseId).team.includes(d.name)):[];
+    if(act==='transfer'&&!eligible.length)return modal('Transfer access','<p>Assign a lead or investigating officer first.</p>');
+    modal(titles[act],`<form id="permit" data-route="items/${esc(id)}/${act}">
+      <p>${act==='transfer'?'The assigned officer may read and download the file. You retain custody and may withdraw access.':r?person(who(r.name)):'Ask the evidence custodian to view and download this exhibit.'}</p>
+      ${r?`<input type="hidden" name="requestId" value="${esc(r.id)}">`:''}
+      ${act==='transfer'?`<label>Recipient<select name="to">${options(eligible)}</select></label>`:''}
+      ${act==='transfer'||act==='approve'?`<code id="fingerprint">${esc((r?who(r.name):eligible[0]).fingerprint)}</code><label class="row"><input type="checkbox" required>I verified the badge and fingerprint.</label>`:''}
+      <label>Reason<input name="reason" required maxlength="250"></label><button class="primary">Confirm decision</button></form>`);
+    if(act==='transfer')$('[name=to]').onchange=e=>$('#fingerprint').textContent=who(e.target.value).fingerprint;
+    return;
+  }
   if(op==='study'||op==='pilot'){
     const launch=op==='study';
     const res=await api(launch?'study':'pilot',launch?{rounds:Number($('#rounds').value)}:{});
@@ -197,7 +325,7 @@ async function action(op){
   if(op==='save-study')return save(experiment,'history-study.json');
   if(op==='study-csv')return save('trial,bytes,count,interval,buildMs,readMs,overheadBytes\n'+experiment.samples.map(r=>Object.values(r).join(',')).join('\n'),'histories.csv');
   if(op.startsWith('as/')){
-    await api('switch',{name:op.slice(3)});page='keys';return refresh();
+    await api('switch',{name:op.slice(3)});dialog.close();current=null;result=null;review=null;experiment=null;caseFilter='';page='cases';return refresh();
   }
   if(op==='rotate')return modal('Rotate my keys',`<form id="rotate">
     <p>This replaces all three key pairs and rewraps your evidence. Existing signatures remain verifiable. Other sessions must sign in again.</p>
@@ -206,11 +334,11 @@ async function action(op){
     <button class="primary">Confirm rotation</button></form>`);
   if(op.startsWith('manage/')){
     const user=state.directory.find(d=>d.name===op.slice(7));
-    modal('Manage '+esc(user.name),`<form id="manage"><p>Current role · ${user.role} · ${user.holdings} exhibits</p>
+    modal('Manage '+esc(user.name),`<form id="manage"><p>Current role · ${roleNames[user.role]} · ${user.badge} · ${user.holdings} exhibits</p>
     <input type="hidden" name="name" value="${esc(user.name)}"><input type="hidden" name="fingerprint" value="${esc(user.fingerprint)}">
-    <label>Decision<select name="role" required><option value="">Select a change</option>${['investigator','administrator','auditor','revoke'].filter(r=>r!==user.role).map(r=>`<option value="${r}">${r==='revoke'?'Revoke account keys':'Assign '+r}</option>`).join('')}</select></label>
+    <label>Decision<select name="role" required><option value="">Select a change</option>${[...Object.keys(roleNames),'revoke'].filter(r=>r!==user.role).map(r=>`<option value="${r}">${r==='revoke'?'Revoke account keys':'Assign '+roleNames[r]}</option>`).join('')}</select></label>
     <label>Reason<input name="reason" required maxlength="250"></label>
-    <p>Transfer all evidence before changing roles. Revocation is permanent and freezes any remaining holdings.</p>
+    <p>Remove case assignments before changing roles. Revocation is permanent and freezes any remaining holdings.</p>
     <label class="row"><input type="checkbox" required>I understand the effect of this decision.</label><button class="primary">Apply decision</button></form>`);
     return;
   }
@@ -223,25 +351,6 @@ async function action(op){
     return;
   }
   if(op==='pdf')return save(await api('items/'+current.id+'/pdf'),current.id+'.pdf');
-  if(op==='intake')return modal('Register evidence',`<form id="intake">
-    <p>Use simulated files only. Metadata and notes stay readable in local storage.</p>
-    <label>Evidence file · up to 10 MiB<input type="file" name="file" required></label>
-    <label>Case ID<input name="caseId" required placeholder="IR-042" maxlength="48"></label>
-    <label>Collection note<input name="note" maxlength="500" placeholder="Where and how was this file collected?"></label>
-    <button class="primary">${icon('LockKeyhole')}Encrypt and register</button></form>`);
-  if(op==='transfer'){
-    const options=state.directory.filter(d=>d.name!==state.name && d.role==='investigator' && !d.revoked);
-    modal('Transfer custody',options.length?`<form id="transfer"><p>You will lose vault access to this exhibit immediately. Confirm the recipient’s fingerprint independently.</p>
-    <label>Recipient<select name="to">${options.map(o=>`<option>${esc(o.name)}</option>`).join('')}</select></label>
-    <code id="fingerprint"></code><label>Reason<input name="note" required maxlength="500"></label>
-    <label class="row"><input type="checkbox" required>I confirmed the recipient and fingerprint.</label>
-    <button class="primary">Confirm transfer</button></form>`:'<p>Create another investigator account first.</p>');
-    if(options.length){
-      const select=$('[name=to]');
-      select.onchange=()=>$('#fingerprint').textContent=options[select.selectedIndex].fingerprint;select.onchange();
-    }
-    return;
-  }
   if(op==='run'){result=await api('benchmark',{iterations:Number($('#count').value)});return bench();}
   if(op==='json')return save(result,'quantumvault-benchmark.json');
   if(op==='csv')return save('algorithm,operation,trial,ms\n'+result.samples.map(r=>[r.algorithm,r.operation,r.trial,r.ms].join(',')).join('\n'),'timings.csv');
@@ -287,15 +396,18 @@ document.addEventListener('submit',e=>{
       $('#feedback').textContent=(mode==='lab'?'Local simulation':'Verified authority')+' · '+at;
       return;
     }
-    if(form.id==='intake'){
-      if(data.file.size>10485760)throw Error('Maximum file size is 10 MiB.');
-      await api('intake',{filename:data.file.name,caseId:data.caseId,note:data.note},data.file);
-      toast('Evidence encrypted and registered.');
+    if(form.id==='cases'||form.id==='assign'){
+      if(data.remove)data.remove=true;
+      await api(form.id,data);toast('Case updated.');
     }
-    if(form.id==='transfer'){
-      data.fingerprint=$('#fingerprint').textContent;
-      await api('items/'+current.id+'/transfer',data);
-      page='vault';toast('Custody transferred to '+data.to+'.');
+    if(form.id==='permit'){
+      if($('#fingerprint'))data.fingerprint=$('#fingerprint').textContent;
+      await api(form.dataset.route,data);page='requests';toast('Decision recorded.');
+    }
+    if(form.id==='intake'||form.id==='reports'){
+      if(data.file.size>10485760)throw Error('Maximum file size is 10 MiB.');
+      await api(form.id,{filename:data.file.name,caseId:data.caseId,note:data.note},data.file);
+      caseFilter=data.caseId;toast('Submission encrypted and registered.');
     }
     dialog.close();await refresh();
   });

@@ -6,13 +6,14 @@ import { readFileSync,mkdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { Worker } from 'node:worker_threads';
 import * as icons from 'lucide';
-import { Vault, MAX, check, demo } from './vault.mjs';
+import { MAX, check } from './vault.mjs';
+import {CaseVault,demo} from './cases.mjs';
 
 const port=Number(process.env.PORT||4317);
 const host='127.0.0.1:'+port;
 const local=path=>new URL(path,import.meta.url);
 if(!process.env.QV_DB) mkdirSync(local('../data/'),{recursive:true});
-const db=new Vault(process.env.QV_DB||fileURLToPath(local('../data/vault.sqlite')));
+const db=new CaseVault(process.env.QV_DB||fileURLToPath(local('../data/vault.sqlite')));
 const sessions=new Map();
 const assets=new Map();
 for (const [url,file,mime] of [
@@ -72,7 +73,7 @@ createServer(async(req,res)=>{
     const token=req.headers.cookie?.match(/(?:^|; *)qv=([0-9a-f]{64})(?:;|$)/)?.[1];
     const cookie=value=>res.setHeader('Set-Cookie','qv='+value+'; HttpOnly; SameSite=Strict; Path=/'+(value?'':'; Max-Age=0'));
     if(path==='/api/logout'){ close(token);cookie('');return json({}); }
-    const upload=path==='/api/intake';
+    const upload=['/api/intake','/api/reports'].includes(path);
     const bytes=await read(req,upload?MAX:8192);
     let body;
     try{
@@ -82,6 +83,7 @@ createServer(async(req,res)=>{
     if(['/api/login','/api/register','/api/demo'].includes(path)){
       const session=path==='/api/demo'?demo():{vault:db,actor:db.account(body.name,body.password,path==='/api/register')};
       if(session.actors) session.actor=session.actors[0];
+      session.vault.log(session.actor.name,'session',path.slice(5),'Local session opened');
       close(token);
       const id=randomBytes(32).toString('hex');
       sessions.set(id,{...session,until:Date.now()+900000});
@@ -95,12 +97,15 @@ createServer(async(req,res)=>{
     const role=vault.authority(actor);
     if(path==='/api/state'){
       const {label,mode}=authority(!!actors);
-      const directory=vault.directory().map(user=>{
-        if(role==='investigator' && !actors)delete user.holdings;
+      const cases=vault.cases(actor);
+      const directory=vault.directory().filter(d=>actors||['lead','auditor','administrator'].includes(role)||
+        d.name===actor.name||cases.some(c=>c.team.includes(d.name))||
+        (role==='custodian'&&d.role==='lead')).map(user=>{
+        if(!['administrator','auditor'].includes(role))delete user.holdings;
         return user;
       });
-      return json({name:actor.name,role,demo:!!actors,directory,items:vault.list(actor),
-        decisions:vault.decisions(actor),clock:{mode,label}});
+      return json({name:actor.name,badge:vault.badge(actor.name),role,demo:!!actors,directory,cases,requests:vault.requests(actor),
+        items:vault.list(actor),decisions:vault.decisions(actor),clock:{mode,label}});
     }
     check(req.headers['x-actor']===actor.name,'Workspace changed. Refresh this page.',409);
     if(path==='/api/switch' && actors){
@@ -117,18 +122,24 @@ createServer(async(req,res)=>{
       s.actor=next;
       return json({ok:true});
     }
+    if(path==='/api/cases')return json(vault.createCase(actor,body));
+    if(path==='/api/assign')return json(vault.assign(actor,body));
+    if(path==='/api/security')return json(vault.audit(actor));
+    if(['/api/study','/api/pilot','/api/benchmark'].includes(path))vault.authority(actor,['auditor']);
     if(path==='/api/study')return json(await run(body.rounds,true));
     if(path==='/api/pilot')return send('application/json',readFileSync(local('../docs/pilot/history.json')));
-    if(upload) return json(vault.intake(actor,body,bytes));
+    if(upload) return json(vault.intake(actor,body,bytes,path==='/api/reports'?'report':'evidence'));
     if(path==='/api/benchmark') return json(await run(body.iterations));
-    const match=path.match(/^\/api\/items\/([a-f0-9-]{36})\/(verify|download|transfer|checkpoint|report|pdf|stamp|audit)$/);
+    const match=path.match(/^\/api\/items\/([a-f0-9-]{36})\/(verify|download|preview|transfer|approve|withdraw|deny|request|publish|checkpoint|report|pdf|stamp|audit)$/);
     check(match,'Unknown route.',404);
     const [,id,action]=match;
+    if(action==='request')return json(vault.request(actor,id,body));
+    if(['transfer','approve','withdraw','deny','publish'].includes(action))return json(vault.control(actor,id,action,body));
     if(['stamp','pdf','audit'].includes(action)){
       const config=authority(!!actors);
       const report=vault.act(actor,id,'report');
       if(action==='stamp'){
-        vault.authority(actor,['investigator']);
+        vault.authority(actor,['custodian']);
         check(body.head===report.head,'The exhibit changed. Refresh before timestamping.',409);
         check(!report.stamps.some(r=>r.head===report.head),'A receipt already exists for this event.',409);
         const {receipt,details}=await timestamp(report,config);
@@ -148,6 +159,10 @@ createServer(async(req,res)=>{
     }
     json(result);
   }catch(e){
+    if([403,404,422].includes(e.status)){
+      const session=sessions.get(req.headers.cookie?.match(/(?:^|; *)qv=([0-9a-f]{64})(?:;|$)/)?.[1]);
+      if(session)session.vault.log(session.actor.name,'policy','refused',String(e.status)+' · '+e.message);
+    }
     res.statusCode=e.status||500;
     json({error:e.status?e.message:'Operation failed.'});
   }

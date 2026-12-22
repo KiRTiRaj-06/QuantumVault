@@ -1,4 +1,4 @@
-import { Vault } from './vault.mjs';
+import { CaseVault as Vault } from './cases.mjs';
 import {fileURLToPath} from 'node:url';
 const db=new Vault(process.env.QV_DB||fileURLToPath(new URL('../data/vault.sqlite',import.meta.url)));
 try {

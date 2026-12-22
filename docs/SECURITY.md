@@ -30,14 +30,18 @@ This is an experimental composition. Using named algorithms does not establish v
 
 | Risk | Current control | Residual risk or required follow-up |
 | --- | --- | --- |
-| Lost database copy | File keys wrapped for owner, private keys encrypted under passphrase | Metadata and digest leakage. Weak passphrases remain risky. |
+| Lost database copy | File keys wrapped separately for the custodian and eligible readers, private keys encrypted under passphrase | Metadata and digest leakage. Weak passphrases remain risky. |
 | File or event modification | Authenticated encryption, signed chain and full content checks | Whole-store rollback or deletion needs an external receipt and backups. |
 | Wrong recipient | Fingerprint shown and compared at transfer | Confirm via another trusted channel. Self-registration does not establish a legal identity. |
-| Former custodian access | Replace active envelope and owner in one transaction | Previously downloaded files, old copies and old keys cannot be recalled. |
+| Former recipient access | Withdraw a grant or remove membership | Previously downloaded files, old copies and old keys cannot be recalled. |
 | Session misuse | Random 256-bit cookie, HttpOnly, SameSite Strict, loopback origin validation and 15-minute idle expiry | Local HTTP, shared browser profiles and compromised hosts remain outside protection. |
 | Key loss | Encrypted local database backup possible | No recovery or escrow. See the [key rotation and revocation guide](PHASE2.md). Loss of passphrase can permanently strand data. |
 | Misleading reports | Signed fields, independent verifier and optional head comparison | Embedded public keys alone cannot establish origin or freshness. |
 | Resource exhaustion | 10 MiB per exhibit, one active benchmark worker | Open enrollment, no quotas or rate limits, synchronous signing and unbounded history restrict use to a controlled lab. |
+
+## Case authorization
+
+See [the role matrix and limitations](CASES.md). Every access decision uses the current database role and assignment. Specialist grants additionally bind the recipient fingerprint and wrapped key to a signed custody event. Only administrators configure other accounts. The benchmark and system review endpoints are auditor-only. The SQLite decision log and local account baselines share a trust boundary with the service.
 
 ## Operational boundaries
 

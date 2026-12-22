@@ -39,3 +39,7 @@ The automated suite checks functional behavior. Independent implementation inter
 - Revocation tests cover existing and new sessions, frozen holdings and historical verification.
 - An isolated test authority signs an RFC 3161 token. The tests reject a mismatched event digest and verify the historical token after rotation from the CLI. No external time authority or production credentials are used.
 - The browser suite checks PDFs, filtered interactive charts, a short study, the demo role switch and revocation in addition to the original intake and transfer scenario.
+
+## Phase 3 checks
+
+Case policy tests cover badge uniqueness, case ID collisions, assignment scope, specialist report separation, withdrawal, reassignment, administrator restrictions and altered enrollment baselines. The HTTP tests call protected routes directly with synthetic sessions. The two browser scenarios cover the lead, collector, custodian, officer, specialist, administrator and auditor interfaces. The upgrade test compares an earlier signed record with its new case-scoped representation.

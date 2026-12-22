@@ -69,7 +69,7 @@ story+=[p('Generated '+datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M:%S UT
           ('File SHA-256',meta['sha256']),('Encrypted blob SHA-256',data['blobHash']),('Latest signed event',data['head'])]),sp(18),
     p('Verification scope',14,ink,True),sp(6),
     p('The service verified the signed history, envelope digest and encrypted blob digest. '+
-      ('The auditor did not decrypt the original file.' if data['role']=='auditor' else 'The service also authenticated the decrypted file and checked its SHA-256 digest.')),
+      ('This read-only review did not decrypt the original file.' if data['role'] in ('auditor','administrator') else 'The service also authenticated the decrypted file and checked its SHA-256 digest.')),
     sp(10),p('ML-KEM-768 protects the file key. ML-DSA-65 signs events. SLH-DSA-SHA2-192f countersigns checkpoints.',9,muted),sp(10)]
 if not data['verified']:
     story.append(p('No RFC 3161 receipt attached. All event times come from the workstation clock.',10,accent,True))
@@ -80,11 +80,15 @@ story+=[sp(14),p('This PDF is a presentation copy. Verify signatures and timesta
         PageBreak()]+title('02    /    SIGNED ACTIVITY','Chain of custody')
 story += [p('Events appear in signing order. Workstation timestamps are in UTC.',10,muted),sp(16)]
 names={'intake':'Evidence registered','verify':'Integrity verified','download':'Download authorized',
-       'transfer':'Custody transferred','checkpoint':'Checkpoint countersigned','rotate':'Custodian keys rotated'}
+       'transfer':'Custody transferred','checkpoint':'Checkpoint countersigned','rotate':'Custodian keys rotated','grant':'Access authorized','withdraw':'Access withdrawn','access':'Delegated file access'}
 for event in events:
     b=event['body']
     entry=[p(f"{b['sequence']:03d}   /   {names[b['action']]}",12,accent,True),sp(4),
       p(b['at']+'   |   Signed by '+b['actor']+'   |   Custodian '+b['owner'],9)]
+    if b.get('badge'):
+        entry.append(p('Badge '+b['badge'],9,muted))
+    if b.get('access'):
+        entry.append(p('Recipient '+b['access']['name']+' / '+b['access']['badge'],9,muted))
     if b['note']:
         entry.extend([sp(4),p(b['note'])])
     entry+=[sp(5),p('Signer fingerprint   '+b['signer'],8,muted),sp(15)]

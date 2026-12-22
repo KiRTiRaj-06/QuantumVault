@@ -1,6 +1,6 @@
 # Local API reference
 
-The browser and service share `http://127.0.0.1:4317` by default. The supported client is the bundled browser application. All API calls are POSTs with the exact local Origin, matching Host and `X-Vault` set to `1`. Authenticated actions other than state and logout include `X-Actor` matching the current investigator. Sessions use the `qv` HttpOnly cookie. No cross-origin access is enabled.
+See [roles and case assignments](CASES.md) for the access matrix. The browser and service share `http://127.0.0.1:4317` by default. The supported client is the bundled browser application. All API calls are POSTs with the exact local Origin, matching Host and `X-Vault` set to `1`. Authenticated actions other than state and logout include `X-Actor` matching the current investigator. Sessions use the `qv` HttpOnly cookie. No cross-origin access is enabled.
 
 Send a JSON object, up to 8192 bytes, unless otherwise specified. An empty request uses `{}`. Successful requests return HTTP 200. Times are UTC ISO strings. The browser displays the workstation's local time.
 
@@ -10,12 +10,21 @@ Send a JSON object, up to 8192 bytes, unless otherwise specified. An empty reque
 | `login` | name, password | Unlocks identity and starts a session |
 | `demo` | Empty | Creates disposable isolated vault and session |
 | `switch` | Optional name | Changes active demo actor only |
-| `state` | Empty | name, role, demo flag, directory, clock mode, decisions and role-filtered evidence summaries |
+| `state` | Empty | Name, badge, role, cases, directory, grants and permitted summaries |
 | `logout` | Empty | Ends session and closes demo database if applicable |
-| `intake` | Binary bytes and `X-Meta` header | New item summary |
+| `cases` | caseId, description, custodian | Create case as lead |
+| `assign` | caseId, name, optional remove flag | Lead changes roster or imported custodian names initial lead |
+| `intake` | Binary bytes and `X-Meta` header | Collector registers evidence |
+| `reports` | Binary bytes and `X-Meta` header | Specialist submits a separate signed report |
+| `security` | Empty | Auditor checks users, records and database |
+| `items/{id}/preview` | Optional zero-based page | Authorized UTF-8 or hex excerpt |
+| `items/{id}/request` | reason | Specialist requests a single exhibit |
+| `items/{id}/approve` | requestId, fingerprint, reason | Custodian signs a per-recipient grant |
+| `items/{id}/deny` or `withdraw` | requestId, reason | Deny a request or withdraw granted access |
+| `items/{id}/publish` | Empty | Custodian refreshes eligible viewer key envelopes |
 | `items/{id}/verify` | Empty | Updated summary after successful verification |
 | `items/{id}/checkpoint` | Empty | Updated summary including dual-signed checkpoint |
-| `items/{id}/transfer` | to, fingerprint, note | Updated summary after new owner is committed |
+| `items/{id}/transfer` | to, fingerprint, reason | Signed access handoff with custody retained |
 | `items/{id}/download` | Empty | Original bytes as application/octet-stream |
 | `items/{id}/report` | Empty | Portable JSON with format, meta, blobHash, events, directory and head |
 | `rotate` | Current password, omitted in demo | Replaces own keys and rewraps holdings atomically |
@@ -35,7 +44,7 @@ Intake sends the file directly as the body. `X-Meta` contains the percent-encode
 
 File size is 1 byte to 10 MiB. The filename is at most 180 characters without path separators. A case ID is required and limited to 48 characters. Single-line notes are limited to 500 characters. A transfer requires a non-empty reason and a matching SHA-256 fingerprint from the current directory.
 
-Summaries contain manifest fields, the latest event hash and unsigned projections of signed event bodies. They omit signature bytes, file contents and private keys. The portable report carries full signatures. The benchmark takes no evidence ID or user-selected file.
+Summaries contain manifest fields, the latest event hash and unsigned projections of signed event bodies. They omit signature bytes, file contents and private keys. The portable report carries full signatures. Only auditors may use the benchmark, study and pilot routes. The benchmark takes no evidence ID or user-selected file.
 
 | Status | Meaning |
 | --- | --- |

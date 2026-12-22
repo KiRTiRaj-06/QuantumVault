@@ -31,7 +31,7 @@ function decrypt(key, box, aad) {
   cipher.setAuthTag(box.subarray(-16));
   return Buffer.concat([cipher.update(box.subarray(12,-16)),cipher.final()]);
 }
-function readPublic(keys,role) {
+export function readPublic(keys,role) {
   const key = createPublicKey({key:decode(keys[role]),format:'der',type:'spki'});
   if (key.asymmetricKeyType !== algorithms[role]) throw Error('Unexpected key type');
   return key;
@@ -82,7 +82,7 @@ export function unwrap({box,...binding},identity) {
   finally { key.fill(0); shared.fill(0); }
 }
 
-export function append(record,actor,action,note='',successor) {
+export function append(record,actor,action,note='',successor,access) {
   const {meta,blobHash,events,envelope}=record;
   const body={
     id:meta.id, manifest:digest(meta), blobHash, sequence:events.length+1,
@@ -90,6 +90,8 @@ export function append(record,actor,action,note='',successor) {
     at:new Date().toISOString(), action, actor:actor.name, signer:digest(actor.keys),
     owner:envelope.to, recipient:envelope.fingerprint, wrapped:digest(envelope), note
   };
+  if(actor.badge)body.badge=actor.badge;
+  if(access)body.access=access;
   const entry={body, signature:b64(sign(null,context('event',body),actor.privateKeys.sign))};
   if (action==='checkpoint') entry.seal=b64(sign(null,context('checkpoint',entry),actor.privateKeys.seal));
   if (action==='rotate') entry.accept=b64(sign(null,context('rotation',entry),successor.privateKeys.sign));
@@ -100,6 +102,7 @@ function requireValid(ok) { if (!ok) throw Error('Invalid custody record'); }
 export function validate({meta,blobHash,events},lookup) {
   requireValid(events.length>0);
   let prior=null;
+  const issued=new Map();
   const manifest=digest(meta);
   for (const [index,entry] of events.entries()) {
     const {body:b,signature,seal}=entry;
@@ -107,10 +110,27 @@ export function validate({meta,blobHash,events},lookup) {
     requireValid(b.sequence===index+1 && b.id===meta.id && b.manifest===manifest && b.blobHash===blobHash);
     requireValid(b.previous===(prior ? digest(prior) : null) && b.signer===digest(keys));
     requireValid(b.recipient===digest(lookup(b.owner,b.recipient)));
-    if (!prior) requireValid(b.action==='intake' && b.actor===b.owner);
+    if (!prior) requireValid(b.action==='intake' && (b.actor===b.owner ||
+      (meta.submittedBy===b.actor && meta.badge===b.badge && ['report','evidence'].includes(meta.kind))));
+    else if (['grant','withdraw','access'].includes(b.action)){
+      const access=b.access;
+      requireValid(b.owner===prior.body.owner && b.recipient===prior.body.recipient && b.wrapped===prior.body.wrapped);
+      if(b.action==='access'){
+        requireValid(issued.get(access.id)===digest(access) && b.actor===access.name && b.signer===access.fingerprint);
+      }else{
+        requireValid(b.actor===b.owner && b.signer===b.recipient);
+        if(b.action==='grant'){
+          requireValid(!issued.has(access.id) && digest(lookup(access.name,access.fingerprint))===access.fingerprint);
+          issued.set(access.id,digest(access));
+        }else{
+          requireValid(issued.get(access.id)===digest(access));
+          issued.delete(access.id);
+        }
+      }
+    }
     else {
       requireValid(b.actor===prior.body.owner && b.signer===prior.body.recipient);
-      if (b.action==='transfer') requireValid(b.owner!==b.actor);
+      if (b.action==='transfer') {requireValid(b.owner!==b.actor);issued.clear();}
       else if (b.action==='rotate') requireValid(b.owner===b.actor && b.signer!==b.recipient && b.wrapped!==prior.body.wrapped);
       else requireValid(['verify','download','checkpoint'].includes(b.action) &&
         b.owner===b.actor && b.wrapped===prior.body.wrapped);
